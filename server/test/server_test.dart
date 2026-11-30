@@ -438,11 +438,30 @@ void main() {
     final match = await a.next((m) => isType(m, 'match'));
     expect((match['view']['players'] as List).length, quickSize);
     expect(match['mode'], 'classic');
-    // The next Quick Match gets a new table.
+    // The next Quick Match gets a new table, and each mode its own.
     final c = await Client.connect(server.port);
     c.send({'t': 'quick'});
     final third = await c.next((m) => isType(m, 'room'));
     expect(third['id'], isNot(first['id']));
+    final d = await Client.connect(server.port);
+    d.send({'t': 'quick', 'mode': 'hold_card'});
+    final fourth = await d.next((m) => isType(m, 'room'));
+    expect(fourth['id'], isNot(third['id']));
+    expect(fourth['setup']['mode'], 'hold_card');
+    final held = await d.next((m) => isType(m, 'match'));
+    expect(held['mode'], 'hold_card');
+
+    // When the match is over, the host can play again with the same table.
+    final over = await a.next(
+      (m) => isType(m, 'room') && (m['history'] as List).isNotEmpty,
+    );
+    expect(over['host'], first['you']);
+    a.send({'t': 'start'});
+    final again = await a.next(
+      (m) => isType(m, 'match') && m['id'] != match['id'],
+    );
+    expect((again['view']['players'] as List).length, quickSize);
+    await d.close();
     for (final x in [a, b, c]) {
       await x.close();
     }

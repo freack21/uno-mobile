@@ -133,8 +133,6 @@ const indonesian = <String, String>{
       'Aturan Classic, dimainkan dalam beberapa ronde.',
   'Classic rules. The moment either partner empties their hand, the team wins.':
       'Aturan Classic. Begitu salah satu rekan menghabiskan kartunya, timnya menang.',
-  'Classic starts in {s}s. Bots take the empty seats.':
-      'Classic mulai dalam {s} detik. Bot mengisi kursi kosong.',
   'Close to the target, a Wild is gold: keep the exact gap in mind.':
       'Saat dekat target, Wild sangat berharga: ingat selisih pastinya.',
   'Color': 'Warna',
@@ -329,6 +327,7 @@ const indonesian = <String, String>{
   'Merciless rules': 'Aturan Merciless',
   'Mercy rule: reach 25 cards and you are knocked out. Last one standing — or first one out of cards — wins.':
       'Aturan belas kasihan: capai 25 kartu dan kamu gugur. Pemain terakhir yang bertahan — atau yang pertama habis kartunya — menang.',
+  'Mode: {mode}': 'Mode: {mode}',
   'Mute sounds': 'Matikan suara',
   'NO MATCH': 'TIDAK COCOK',
   'New actions': 'Aksi baru',
@@ -418,8 +417,6 @@ const indonesian = <String, String>{
       'Pink, toska, oranye, dan ungu — dan jauh lebih kejam.',
   'Play 5 different modes': 'Main 5 mode berbeda',
   'Play 50 games': 'Main 50 permainan',
-  'Play Classic with anyone who is looking. Bots fill the empty seats after 20 seconds.':
-      'Main Classic dengan siapa saja yang sedang cari lawan. Bot mengisi kursi kosong setelah 20 detik.',
   'Play a 0 and every hand moves one seat in the direction of play.':
       'Mainkan 0 dan semua kartu di tangan berpindah satu kursi searah permainan.',
   'Play a 7 and choose any player: you swap your whole hand with theirs.':
@@ -441,6 +438,8 @@ const indonesian = <String, String>{
   'Play the card you drew or keep it':
       'Mainkan kartu yang kamu ambil atau simpan',
   'Play today\'s deal': 'Main tantangan hari ini',
+  'Play with anyone who is looking. Bots fill the empty seats after 20 seconds.':
+      'Main dengan siapa saja yang sedang cari lawan. Bot mengisi kursi kosong setelah 20 detik.',
   'Play your first card as usual: it must match the color or the symbol.':
       'Mainkan kartu pertamamu seperti biasa: harus cocok warna atau simbolnya.',
   'Play {mode}': 'Main {mode}',
@@ -838,6 +837,8 @@ const indonesian = <String, String>{
   '{mode} needs at least {n} players: add bots or invite friends':
       '{mode} butuh minimal {n} pemain: tambah bot atau undang teman',
   '{mode} rules': 'Aturan {mode}',
+  '{mode} starts in {s}s. Bots take the empty seats.':
+      '{mode} mulai dalam {s} detik. Bot mengisi kursi kosong.',
   '{names} lose a turn': '{names} kehilangan giliran',
   '{n} cards': '{n} kartu',
   '{n} left': 'sisa {n}',

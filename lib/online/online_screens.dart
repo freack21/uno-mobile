@@ -46,6 +46,7 @@ class _OnlineHomeScreenState extends State<OnlineHomeScreen> {
   final _room = TextEditingController();
   final _pass = TextEditingController();
   bool _busy = false;
+  String _quickMode = 'classic';
   String? _error;
 
   @override
@@ -87,7 +88,17 @@ class _OnlineHomeScreenState extends State<OnlineHomeScreen> {
   }
 
   void _create() => _run(_session.create);
-  void _quick() => _run(_session.quick);
+  void _quick() => _run(() => _session.quick(_quickMode));
+
+  Future<void> _pickQuickMode() async {
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => _ModePicker(current: _quickMode, custom: false),
+    );
+    if (picked != null) setState(() => _quickMode = picked);
+  }
+
   void _join() => _run(() async {
     final problem = await _session.join(_room.text, _pass.text);
     // A saved room that is gone (expired): do not offer it again.
@@ -154,11 +165,19 @@ class _OnlineHomeScreenState extends State<OnlineHomeScreen> {
                 const SizedBox(height: 4),
                 Text(
                   t(
-                    'Play Classic with anyone who is looking. Bots fill the empty seats after 20 seconds.',
+                    'Play with anyone who is looking. Bots fill the empty seats after 20 seconds.',
                   ),
                   style: font(14, color: Palette.muted),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  onPressed: _busy ? null : _pickQuickMode,
+                  icon: Icon(modeIcon(_quickMode)),
+                  label: Text(
+                    t('Mode: {mode}', {'mode': modeById(_quickMode).name}),
+                  ),
+                ),
+                const SizedBox(height: 10),
                 FilledButton.icon(
                   onPressed: _busy ? null : _quick,
                   style: FilledButton.styleFrom(
@@ -504,6 +523,7 @@ class _LobbyScreenState extends State<LobbyScreen> with WidgetsBindingObserver {
                 ms: room['quickInMs'] as int,
                 people: members.where((m) => m['online'] == true).length,
                 host: host,
+                mode: modeById((room['setup'] as Map)['mode'] as String?).name,
               )
             else if (playing && !_inMatch)
               _Card(
@@ -700,10 +720,12 @@ class _QuickWait extends StatefulWidget {
     required this.ms,
     required this.people,
     required this.host,
+    required this.mode,
   });
 
   /// Time left when the room was last updated.
   final int ms;
+  final String mode;
   final int people;
   final bool host;
 
@@ -768,7 +790,8 @@ class _QuickWaitState extends State<_QuickWait> {
           ),
           const SizedBox(height: 8),
           Text(
-            t('Classic starts in {s}s. Bots take the empty seats.', {
+            t('{mode} starts in {s}s. Bots take the empty seats.', {
+              'mode': widget.mode,
               's': left,
             }),
             style: font(14, color: Palette.muted),
@@ -1022,9 +1045,12 @@ List<Widget> _customRules(RuleSet rules, bool host) {
 }
 
 class _ModePicker extends StatelessWidget {
-  const _ModePicker({required this.current});
+  const _ModePicker({required this.current, this.custom = true});
 
   final String current;
+
+  /// Whether Custom is offered (not for Quick Match).
+  final bool custom;
 
   @override
   Widget build(BuildContext context) {
@@ -1038,27 +1064,28 @@ class _ModePicker extends StatelessWidget {
           Text(t('Choose a mode'), style: font(22, weight: 700)),
           const SizedBox(height: 10),
           for (final m in onlineModes)
-            ListTile(
-              selected: m.id == current,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-              leading: Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: Palette.of(m.accent),
-                  borderRadius: BorderRadius.circular(11),
+            if (custom || !m.isCustom)
+              ListTile(
+                selected: m.id == current,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
                 ),
-                child: Icon(modeIcon(m.id), color: Colors.white, size: 20),
+                leading: Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: Palette.of(m.accent),
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Icon(modeIcon(m.id), color: Colors.white, size: 20),
+                ),
+                title: Text(m.name, style: font(16, weight: 650)),
+                subtitle: Text(
+                  t(m.tagline),
+                  style: font(13, color: Palette.muted),
+                ),
+                onTap: () => Navigator.pop(context, m.id),
               ),
-              title: Text(m.name, style: font(16, weight: 650)),
-              subtitle: Text(
-                t(m.tagline),
-                style: font(13, color: Palette.muted),
-              ),
-              onTap: () => Navigator.pop(context, m.id),
-            ),
         ],
       ),
     );

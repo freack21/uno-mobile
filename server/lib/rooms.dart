@@ -716,20 +716,18 @@ class Lobby {
   /// Daily challenge scores.
   final daily = DailyBoard();
 
-  /// The Quick Match room gathering players, if any.
-  Room? quick;
+  /// Quick Match rooms gathering players, by mode id.
+  final Map<String, Room> quick = {};
 
   /// Starts a Quick Match with the people there and bots in empty seats.
   void launchQuick(Room r) {
     if (r.quickAt == null) return;
     r.quickTimer?.cancel();
     r.quickAt = null;
-    if (quick == r) quick = null;
+    quick.removeWhere((_, q) => q == r);
     final people = r.members.where((m) => m.online).length;
     if (people == 0) return;
-    r.setup
-      ..modeId = 'classic'
-      ..bots = max(0, quickSize - people);
+    r.setup.bots = max(0, quickSize - people);
     final problem = r.start();
     if (problem != null) r.broadcastRoom();
   }
@@ -857,7 +855,12 @@ class Lobby {
           created.hostId = host.id;
           attach(created, host);
         case 'quick':
-          var q = quick;
+          // Any mode but Custom; one gathering table per mode.
+          final mode = gameModes
+              .where((x) => x.id == msg['mode'] && !x.isCustom)
+              .firstOrNull;
+          final modeId = mode?.id ?? 'classic';
+          var q = quick[modeId];
           if (q == null || !rooms.containsKey(q.id) || q.quickAt == null) {
             String id;
             do {
@@ -865,10 +868,11 @@ class Lobby {
             } while (rooms.containsKey(id));
             q = Room(id, _code(4, '0123456789'), config, rng)
               ..quickAt = DateTime.now().add(config.quickWait);
+            q.setup.modeId = modeId;
             final room = q;
             q.quickTimer = Timer(config.quickWait, () => launchQuick(room));
             rooms[id] = q;
-            quick = q;
+            quick[modeId] = q;
           }
           final joined = newMember(q);
           q.members.add(joined);

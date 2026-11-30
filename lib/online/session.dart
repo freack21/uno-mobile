@@ -100,7 +100,8 @@ class OnlineSession extends ChangeNotifier {
   Future<String?> create() => _enter({'t': 'create'});
 
   /// A Quick Match table with whoever else is looking.
-  Future<String?> quick() => _enter({'t': 'quick'});
+  Future<String?> quick([String mode = 'classic']) =>
+      _enter({'t': 'quick', 'mode': mode});
 
   Future<String?> join(String room, String pass) {
     final saved = _savedToken(room);
