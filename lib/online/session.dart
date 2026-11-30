@@ -100,6 +100,10 @@ class OnlineSession extends ChangeNotifier {
   Future<String?> create() => _enter({'t': 'create'});
 
   /// A Quick Match table with whoever else is looking.
+  /// Today's daily challenge game, run by the server.
+  Future<String?> dailyStart({required String device, required String name}) =>
+      _enter({'t': 'daily_start', 'device': device, 'name': name});
+
   Future<String?> quick([String mode = 'classic']) =>
       _enter({'t': 'quick', 'mode': mode});
 
@@ -275,6 +279,8 @@ class OnlineSession extends ChangeNotifier {
         roomId = msg['room'] as String;
         password = msg['pass'] as String;
         _token = msg['token'] as String;
+        // A daily game is not a room to come back to later.
+        if (msg['daily'] == true) break;
         writeStored(
           _storeKey,
           jsonEncode({'room': roomId, 'pass': password, 'token': _token}),

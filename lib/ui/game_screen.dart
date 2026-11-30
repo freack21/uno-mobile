@@ -459,7 +459,7 @@ class _GameScreenState extends State<GameScreen> {
                   t('How to play {mode}', {'mode': widget.mode.name}),
                 ),
               ),
-              if (!c.online && !c.daily) ...[
+              if (!c.online) ...[
                 const SizedBox(height: 10),
                 OutlinedButton.icon(
                   onPressed: () => Navigator.pop(context, 'restart'),
@@ -2171,24 +2171,16 @@ class _ResultsState extends State<_Results> {
                         onPressed: c.nextRound,
                         child: Text(t('Next round')),
                       )
-                    else if (c.daily)
-                      // One try a day: on to the leaderboard.
-                      FilledButton(
-                        onPressed: widget.onMenu,
-                        child: Text(t('See the leaderboard')),
-                      )
                     else
                       FilledButton(
                         onPressed: c.restart,
                         child: Text(t('Play again')),
                       ),
-                    if (!c.daily) ...[
-                      const SizedBox(height: 10),
-                      OutlinedButton(
-                        onPressed: widget.onMenu,
-                        child: Text(t('Menu')),
-                      ),
-                    ],
+                    const SizedBox(height: 10),
+                    OutlinedButton(
+                      onPressed: widget.onMenu,
+                      child: Text(t('Menu')),
+                    ),
                   ],
                 ],
               ),

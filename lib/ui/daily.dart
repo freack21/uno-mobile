@@ -3,15 +3,12 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:last_card_core/i18n.dart';
-import 'package:last_card_core/modes.dart';
-import 'package:last_card_core/rules.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../online/browser.dart';
+import '../online/online_screens.dart';
 import '../online/session.dart';
-import 'game_controller.dart';
-import 'game_screen.dart';
 import 'stats.dart';
 import 'theme.dart';
 
@@ -22,25 +19,10 @@ String dailyToday([DateTime? now]) {
   return '${d.year}-${two(d.month)}-${two(d.day)}';
 }
 
-/// The deal of [date]: the same for everyone.
-int dailySeed(String date) => int.parse(date.replaceAll('-', ''));
-
-/// Points for the daily game: what is left in the opponents' hands when you
-/// win, nothing otherwise.
-int dailyScore(GameController c) {
-  final r = c.game.lastRound;
-  return r != null && r.winner == GameController.human ? r.points : 0;
-}
-
-/// This device's daily play: today's result, nickname and device id.
+/// This device's daily play: the nickname on the leaderboard and a random
+/// id that lets the server keep one try per device.
 class DailyState {
   DailyState._() {
-    try {
-      final j = jsonDecode(readStored(_key) ?? '{}') as Map<String, dynamic>;
-      date = j['date'] as String?;
-      score = j['score'] as int?;
-      sent = j['sent'] as bool? ?? false;
-    } catch (_) {}
     device = readStored(_deviceKey) ?? _newId();
     writeStored(_deviceKey, device);
     name =
@@ -49,19 +31,11 @@ class DailyState {
   }
 
   static final instance = DailyState._();
-  static const _key = 'lastcard.daily';
   static const _deviceKey = 'lastcard.device';
   static const _nameKey = 'lastcard.dailyName';
 
-  String? date;
-
-  /// Null while today's game is still going.
-  int? score;
-  bool sent = false;
   late final String device;
   late String name;
-
-  bool get playedToday => date == dailyToday();
 
   static String _newId() {
     final r = Random.secure();
@@ -72,66 +46,25 @@ class DailyState {
     name = value;
     writeStored(_nameKey, value);
   }
-
-  /// Today's one try begins: leaving it counts as zero.
-  void start() {
-    date = dailyToday();
-    score = 0;
-    sent = false;
-    _save();
-  }
-
-  void finish(int points) {
-    score = points;
-    sent = false;
-    _save();
-    Stats.instance.recordDaily();
-  }
-
-  void markSent() {
-    sent = true;
-    _save();
-  }
-
-  void _save() => writeStored(
-    _key,
-    jsonEncode({'date': date, 'score': score, 'sent': sent}),
-  );
 }
 
-/// Asks the game server for [date]'s leaderboard, submitting [score] first
-/// when given. Throws when the server cannot be reached.
-Future<Map<String, dynamic>> dailyBoard(String date, {int? score}) async {
-  final d = DailyState.instance;
+/// [date]'s leaderboard from the game server, with this device's score and
+/// rank. Throws when the server cannot be reached.
+Future<Map<String, dynamic>> dailyBoard(String date) async {
   final channel = WebSocketChannel.connect(gameServerUrl());
   try {
     await channel.ready.timeout(const Duration(seconds: 8));
     channel.sink.add(
-      jsonEncode(
-        score == null
-            ? {'t': 'daily_get', 'date': date, 'device': d.device}
-            : {
-                't': 'daily_submit',
-                'date': date,
-                'device': d.device,
-                'name': d.name,
-                'score': score,
-              },
-      ),
+      jsonEncode({
+        't': 'daily_get',
+        'date': date,
+        'device': DailyState.instance.device,
+      }),
     );
-    final reply = await channel.stream
+    return await channel.stream
         .map((m) => jsonDecode(m as String) as Map<String, dynamic>)
-        .firstWhere((m) => m['t'] == 'daily' || m['t'] == 'error')
+        .firstWhere((m) => m['t'] == 'daily')
         .timeout(const Duration(seconds: 8));
-    if (reply['t'] == 'error') {
-      throw StateError(
-        t(
-          (reply['key'] ?? reply['msg']) as String,
-          (reply['args'] as Map?)?.cast<String, Object?>() ?? {},
-        ),
-      );
-    }
-    return reply;
   } finally {
     unawaited(channel.sink.close());
   }
@@ -150,6 +83,7 @@ class _DailyScreenState extends State<DailyScreen> {
   Map<String, dynamic>? _board;
   String? _error;
   bool _loading = false;
+  bool _starting = false;
 
   @override
   void initState() {
@@ -163,48 +97,43 @@ class _DailyScreenState extends State<DailyScreen> {
       _error = null;
     });
     try {
-      final today = dailyToday();
-      final send = _d.playedToday && !_d.sent && _d.score != null;
-      final board = await dailyBoard(today, score: send ? _d.score : null);
-      if (send) _d.markSent();
-      _board = board;
-    } catch (e) {
-      _error = e is StateError
-          ? e.message
-          : t('Leaderboard unavailable. Check your connection.');
+      _board = await dailyBoard(dailyToday());
+    } catch (_) {
+      _error = t('Leaderboard unavailable. Check your connection.');
     }
     if (mounted) setState(() => _loading = false);
   }
 
+  /// Played today, according to the server.
+  bool get _played => _board?['score'] != null;
+
+  /// The game runs on the server (so scores are real); this plays it like an
+  /// online match, then comes back to the leaderboard.
   Future<void> _play() async {
-    final today = dailyToday();
-    _d.start();
-    final mode = gameModes.first;
-    final c = GameController(
-      mode: mode,
-      rules: const RuleSet(),
-      playerCount: 4,
-      difficulty: Difficulty.normal,
-      seed: dailySeed(today),
-    );
-    var done = false;
-    void check() {
-      if (!done && c.game.isRoundOver) {
-        done = true;
-        _d.finish(dailyScore(c));
+    final session = OnlineSession.instance;
+    setState(() => _starting = true);
+    final problem = await session.dailyStart(device: _d.device, name: _d.name);
+    if (problem == null) {
+      // The match follows the room.
+      for (var i = 0; i < 50 && session.match == null; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
       }
     }
-
-    c.addListener(check);
+    if (!mounted) return;
+    setState(() => _starting = false);
+    if (problem != null || session.match == null) {
+      setState(
+        () => _error = problem ?? t('The server did not answer. Try again.'),
+      );
+      return;
+    }
     await Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => GameScreen(mode: mode, controller: c),
-      ),
+      MaterialPageRoute(builder: (_) => const OnlineMatchScreen()),
     );
-    c.removeListener(check);
-    c.dispose();
-    if (!done) _d.finish(0);
+    final finished = (session.room?['history'] as List?)?.isNotEmpty ?? false;
+    session.leave();
+    if (finished) Stats.instance.recordDaily();
     if (mounted) await _refresh();
   }
 
@@ -281,15 +210,15 @@ class _DailyScreenState extends State<DailyScreen> {
                     style: font(14, color: Palette.muted, height: 1.4),
                   ),
                   const SizedBox(height: 14),
-                  if (_d.playedToday)
+                  if (_played)
                     Text(
-                      t('Your score today: {n}', {'n': _d.score ?? 0}),
+                      t('Your score today: {n}', {'n': _board!['score']}),
                       textAlign: TextAlign.center,
                       style: font(18, weight: 700),
                     )
                   else
                     FilledButton.icon(
-                      onPressed: _play,
+                      onPressed: _starting || _board == null ? null : _play,
                       icon: const Icon(Icons.play_arrow_rounded),
                       label: Text(t("Play today's deal")),
                     ),

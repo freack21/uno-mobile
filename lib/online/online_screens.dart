@@ -1346,7 +1346,8 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
   @override
   Widget build(BuildContext context) {
     // The host can start the same mode again from the results.
-    final rematch = _session.isHost ? _session.start : null;
+    final daily = _session.room?['daily'] == true;
+    final rematch = _session.isHost && !daily ? _session.start : null;
     final screen = _shed != null
         ? GameScreen(mode: _mode, controller: _shed, onRematch: rematch)
         : _exact != null
@@ -1357,15 +1358,16 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
     return Stack(
       children: [
         screen,
-        Positioned(
-          top: top + 4,
-          right: 52,
-          child: IconButton(
-            tooltip: t('React'),
-            onPressed: _pickReaction,
-            icon: const Icon(Icons.add_reaction_outlined),
+        if (!daily)
+          Positioned(
+            top: top + 4,
+            right: 52,
+            child: IconButton(
+              tooltip: t('React'),
+              onPressed: _pickReaction,
+              icon: const Icon(Icons.add_reaction_outlined),
+            ),
           ),
-        ),
         Positioned(
           top: top + 150,
           left: 12,

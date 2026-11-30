@@ -38,7 +38,6 @@ class GameController extends ChangeNotifier {
     required this.rules,
     required this.playerCount,
     required this.difficulty,
-    this.seed,
   }) : send = null {
     _newGame();
   }
@@ -54,8 +53,7 @@ class GameController extends ChangeNotifier {
              as Map<String, dynamic>,
        ),
        playerCount = ((match['view'] as Map)['players'] as List).length,
-       difficulty = Difficulty.normal,
-       seed = null {
+       difficulty = Difficulty.normal {
     applyRemote(match);
   }
 
@@ -75,11 +73,7 @@ class GameController extends ChangeNotifier {
   final int playerCount;
   final Difficulty difficulty;
 
-  /// Fixes the deal and the bots' luck (the daily challenge); one game only.
-  final int? seed;
-  bool get daily => seed != null;
-
-  late final _rng = Random(seed);
+  final _rng = Random();
   late Game game;
   late List<Bot?> _bots;
 
@@ -188,7 +182,7 @@ class GameController extends ChangeNotifier {
   }
 
   void restart() {
-    if (online || daily) return;
+    if (online) return;
     _paused = false;
     _newGame();
   }

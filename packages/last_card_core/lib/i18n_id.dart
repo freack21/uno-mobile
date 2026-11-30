@@ -261,7 +261,6 @@ const indonesian = <String, String>{
   'If your partner is close to going out, keep the color they are likely to hold.':
       'Jika rekanmu hampir habis kartunya, pertahankan warna yang kemungkinan dia pegang.',
   'Invalid custom rules': 'Aturan custom tidak valid',
-  'Invalid score': 'Skor tidak valid',
   'Invite friends': 'Undang teman',
   'Invite link copied — paste it in WhatsApp':
       'Link undangan tersalin — tempel di WhatsApp',
@@ -505,7 +504,6 @@ const indonesian = <String, String>{
       'Simpan 7 untuk saat orang lain hampir menang, lalu ambil kartunya.',
   'Scoreboard': 'Papan skor',
   'Scoring': 'Skor',
-  'See the leaderboard': 'Lihat papan skor',
   'Seen it all': 'Sudah coba semua',
   'Seven-O': 'Seven-O',
   'Seven-O (Custom): 7s swap hands once and 0s pass hands once, however many you play.':
@@ -578,13 +576,13 @@ const indonesian = <String, String>{
   'Teal': 'Toska',
   'Team {a} wins the round!': 'Tim {a} menang ronde!',
   'Teams 2v2': 'Team 2v2',
-  'That day is over': 'Hari itu sudah lewat',
   'That move is not possible right now':
       'Langkah itu tidak bisa dilakukan sekarang',
   'The backs of opponents\' cards (and the deck) show their other side, so you can see what is coming.':
       'Bagian belakang kartu lawan (dan dek) menunjukkan sisi lainnya, jadi kamu bisa lihat apa yang akan datang.',
   'The bot is playing. Watch how the top card changes.':
       'Bot sedang main. Perhatikan kartu teratas berubah.',
+  'The daily challenge is one game': 'Tantangan harian hanya satu permainan',
   'The dealer shuffles and deals 5 cards each. Tap to skip.':
       'Pembagi mengocok dan membagikan 5 kartu ke tiap pemain. Tap untuk lewati.',
   'The deck': 'Dek',
@@ -713,6 +711,7 @@ const indonesian = <String, String>{
   'YOU': 'KAMU',
   'Yellow': 'Kuning',
   'You': 'Kamu',
+  'You already played today': 'Kamu sudah main hari ini',
   'You are on {score}/{target}': 'Kamu di {score}/{target}',
   'You are out of this match': 'Kamu sudah keluar dari pertandingan ini',
   'You can call Last Card early when a combo would leave you with one card.':
