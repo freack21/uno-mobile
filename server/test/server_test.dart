@@ -467,50 +467,69 @@ void main() {
     }
   });
 
-  test('daily scores: one try per device, best first, kept a week', () async {
+  test('daily board: one try per device, best first, kept a week', () {
     final now = DateTime.utc(2026, 11, 28, 3);
     final board = DailyBoard();
     final today = dailyDate(now);
     expect(today, '2026-11-28');
-    String? submit(String device, String name, int score, [String? date]) =>
-        board.submit(
-          date: date ?? today,
-          device: device,
-          name: name,
-          score: score,
-          now: now,
-        );
-    expect(submit('device-aaaa', 'Ana', 120), isNull);
-    expect(submit('device-bbbb', 'Budi', 300), isNull);
-    expect(submit('device-aaaa', 'Ana', 999), isNull, reason: 'kept first');
-    expect(submit('device-cccc', 'Cici', 300), isNull);
-    expect(submit('device-dddd', 'Dodo', 10, '2026-11-20'), 'That day is over');
-    expect(submit('device-dddd', '', 10), isNotNull);
-    expect(submit('device-dddd', 'Dodo', -1), 'Invalid score');
+    String? start(String device, String name) =>
+        board.start(date: today, device: device, name: name, now: now);
+    expect(start('device-aaaa', 'Ana'), isNull);
+    expect(start('device-bbbb', 'Budi'), isNull);
+    expect(start('device-cccc', 'Cici'), isNull);
+    expect(start('device-aaaa', 'Ana'), 'You already played today');
+    expect(start('device-dddd', ''), isNotNull);
+    expect(start('short', 'Eko'), 'Unknown device');
+    board.finish(today, 'device-aaaa', 120);
+    board.finish(today, 'device-bbbb', 300);
+    board.finish(today, 'device-cccc', 300);
+    board.finish(today, 'nobody-here', 999);
     final view = board.view(today, 'device-aaaa');
     expect(
       [for (final e in view['top'] as List) e['name']],
       ['Budi', 'Cici', 'Ana'],
     );
     expect(view['rank'], 3);
+    expect(view['score'], 120);
     board.prune(now.add(const Duration(days: 8)));
     expect(board.days, isEmpty);
+  });
 
-    // And over the socket.
+  test('the daily game is played and scored by the server', () async {
     final c = await Client.connect(port);
-    c.send({
-      't': 'daily_submit',
-      'date': dailyDate(DateTime.now()),
+    const hello = {
+      't': 'daily_start',
       'device': 'device-socket',
       'name': 'Eko',
-      'score': 77,
-    });
-    final got = await c.next((m) => isType(m, 'daily'));
-    expect(got['top'], [
-      {'name': 'Eko', 'score': 77},
+    };
+    c.send(hello);
+    final w = await c.next((m) => isType(m, 'welcome'));
+    expect(w['daily'], isTrue);
+    final match = await c.next((m) => isType(m, 'match'));
+    expect(match['mode'], 'classic');
+    expect((match['view']['players'] as List).length, 4);
+    // No rematch or other mode: it is one game.
+    c.send({'t': 'start'});
+    expect(
+      (await c.next((m) => isType(m, 'error')))['msg'],
+      'The daily challenge is one game',
+    );
+    // Nobody plays: idle turns are played until the end, then scored.
+    await c.next((m) => isType(m, 'room') && (m['history'] as List).isNotEmpty);
+    final again = await Client.connect(port);
+    again.send(hello);
+    expect(
+      (await again.next((m) => isType(m, 'error')))['msg'],
+      'You already played today',
+    );
+    again.send({'t': 'daily_get', 'device': 'device-socket'});
+    final board = await again.next((m) => isType(m, 'daily'));
+    expect(board['rank'], 1);
+    expect(board['top'], [
+      {'name': 'Eko', 'score': board['score']},
     ]);
-    expect(got['rank'], 1);
     await c.close();
+    await again.close();
   });
 
   test('reactions reach everyone, from a fixed list, rate limited', () async {

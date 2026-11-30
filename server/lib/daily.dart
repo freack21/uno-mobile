@@ -13,7 +13,9 @@ class DailyEntry {
   DailyEntry(this.name, this.score, this.at);
 
   final String name;
-  final int score;
+
+  /// 0 while the game is on (a game left unfinished stays at 0).
+  int score;
   final int at;
 
   List<Object> toJson() => [name, score, at];
@@ -29,31 +31,27 @@ class DailyBoard {
   static const maxScore = 5000;
   static const keepDays = 7;
 
-  /// Error text, or null when the score was taken (or was already in).
-  String? submit({
+  /// Today's one try for [device] begins. Error text, or null.
+  String? start({
     required String date,
     required String device,
     required String name,
-    required int score,
     required DateTime now,
   }) {
-    final today = dailyDate(now);
-    final yesterday = dailyDate(now.subtract(const Duration(days: 1)));
-    if (date != today && date != yesterday) return 'That day is over';
     final nick = name.trim();
     if (nick.isEmpty || nick.length > 16) {
       return 'Nickname is at most 16 characters';
     }
     if (device.length < 8 || device.length > 64) return 'Unknown device';
-    if (score < 0 || score > maxScore) return 'Invalid score';
-    // One try a day: the first result stays.
-    days
-        .putIfAbsent(date, () => {})
-        .putIfAbsent(
-          device,
-          () => DailyEntry(nick, score, now.millisecondsSinceEpoch),
-        );
+    final day = days.putIfAbsent(date, () => {});
+    if (day.containsKey(device)) return 'You already played today';
+    day[device] = DailyEntry(nick, 0, now.millisecondsSinceEpoch);
     return null;
+  }
+
+  /// The server finished [device]'s game of [date] with [score].
+  void finish(String date, String device, int score) {
+    days[date]?[device]?.score = score.clamp(0, maxScore);
   }
 
   /// The top of [date], best first (earlier wins ties), and [device]'s rank.
@@ -73,6 +71,7 @@ class DailyBoard {
           {'name': e.value.name, 'score': e.value.score},
       ],
       'rank': rank < 0 ? null : rank + 1,
+      'score': rank < 0 ? null : entries[rank].value.score,
     };
   }
 

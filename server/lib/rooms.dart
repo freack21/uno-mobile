@@ -252,6 +252,12 @@ class Room {
 
   /// Quick Match room still gathering players; starts at [quickAt].
   DateTime? quickAt;
+
+  /// The daily challenge of [dailyDevice] on [dailyDate]: one game, played
+  /// and scored here so nobody can send a made-up score.
+  String? dailyDate;
+  String? dailyDevice;
+  void Function(Room room, int score)? onDaily;
   Timer? quickTimer;
 
   /// Everything needed to bring the room back after a restart, a running
@@ -268,6 +274,8 @@ class Room {
       'serial': _matchSerial,
       'finished': finished,
       'interrupted': interrupted,
+      'dailyDate': dailyDate,
+      'dailyDevice': dailyDevice,
       'match': m == null || m.table.isOver
           ? null
           : {
@@ -318,7 +326,9 @@ class Room {
       ..hostId = j['host'] as String?
       .._matchSerial = j['serial'] as int
       ..finished = j['finished'] as bool
-      ..interrupted = j['interrupted'] as String?;
+      ..interrupted = j['interrupted'] as String?
+      ..dailyDate = j['dailyDate'] as String?
+      ..dailyDevice = j['dailyDevice'] as String?;
     r.members.addAll([
       for (final x in j['members'] as List)
         Member.fromJson(x as Map<String, dynamic>),
@@ -402,6 +412,7 @@ class Room {
       'matchMode': m?.mode.id,
       'finished': finished,
       'interrupted': interrupted,
+      'daily': dailyDate != null,
       'quickInMs': quickAt == null
           ? null
           : max(0, quickAt!.difference(DateTime.now()).inMilliseconds),
@@ -588,8 +599,18 @@ class Room {
     if (m.table.isOver && !m.recorded) {
       m.recorded = true;
       _record(m);
+      if (dailyDate != null) onDaily?.call(this, _dailyScore(m));
       broadcastRoom();
     }
+  }
+
+  /// The points left in the opponents' hands when the player won, else 0.
+  int _dailyScore(Match m) {
+    final t = m.table;
+    if (t is! ShedTable) return 0;
+    final seat = m.seats.indexWhere((id) => id != null);
+    final round = t.game.lastRound;
+    return round != null && round.winner == seat ? round.points : 0;
   }
 
   void _record(Match m) {
@@ -716,6 +737,9 @@ class Lobby {
   /// Daily challenge scores.
   final daily = DailyBoard();
 
+  void _dailyDone(Room r, int score) =>
+      daily.finish(r.dailyDate!, r.dailyDevice!, score);
+
   /// Quick Match rooms gathering players, by mode id.
   final Map<String, Room> quick = {};
 
@@ -757,7 +781,8 @@ class Lobby {
     var count = 0;
     for (final j in snapshot['rooms'] as List) {
       try {
-        final r = Room.fromJson(j as Map<String, dynamic>, config, rng);
+        final r = Room.fromJson(j as Map<String, dynamic>, config, rng)
+          ..onDaily = _dailyDone;
         rooms[r.id] = r;
         count++;
       } catch (_) {
@@ -802,6 +827,7 @@ class Lobby {
         'room': r.id,
         'pass': r.password,
         'token': m.token,
+        'daily': r.dailyDate != null,
       });
       r.broadcastRoom();
       final match = r.match;
@@ -829,20 +855,38 @@ class Lobby {
         case 'daily_get':
           final date = msg['date'] as String? ?? dailyDate(DateTime.now());
           c.send(daily.view(date, msg['device'] as String?));
-        case 'daily_submit':
-          final date = '${msg['date']}';
-          final device = '${msg['device']}';
-          final score = msg['score'];
-          if (score is! int) return error('Invalid score');
-          final problem = daily.submit(
+        case 'daily_start':
+          final now = DateTime.now();
+          final date = dailyDate(now);
+          final device = '${msg['device'] ?? ''}';
+          final name = '${msg['name'] ?? ''}'.trim();
+          final problem = daily.start(
             date: date,
             device: device,
-            name: '${msg['name'] ?? ''}',
-            score: score,
-            now: DateTime.now(),
+            name: name,
+            now: now,
           );
           if (problem != null) return error(problem);
-          c.send(daily.view(date, device));
+          String id;
+          do {
+            id = _code(6, _codeChars);
+          } while (rooms.containsKey(id));
+          // Seeded by the day: the same deal for everyone.
+          final seed = int.parse(date.replaceAll('-', ''));
+          final r = Room(id, _code(4, '0123456789'), config, Random(seed))
+            ..dailyDate = date
+            ..dailyDevice = device
+            ..onDaily = _dailyDone;
+          rooms[id] = r;
+          final player = newMember(r)..name = name;
+          r.members.add(player);
+          r.hostId = player.id;
+          attach(r, player);
+          r.setup
+            ..modeId = 'classic'
+            ..bots = 3
+            ..difficulty = Difficulty.normal;
+          r.start();
         case 'create':
           String id;
           do {
@@ -943,6 +987,9 @@ class Lobby {
         if (problem != null) return error(problem.key, problem.args);
         m.name = name;
         r.broadcastRoom();
+      case 'setup' when r.dailyDate != null:
+      case 'start' when r.dailyDate != null:
+        error('The daily challenge is one game');
       case 'setup':
         if (!host) return error('Only the host can change the game');
         if (r.match != null && !r.match!.table.isOver) {
