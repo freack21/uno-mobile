@@ -16,4 +16,20 @@ void main() {
     expect(joinCodeOf(Uri.parse('https://uno.refandi.my.id/join/')), isNull);
     expect(joinCodeOf(Uri.parse('https://uno.refandi.my.id/privacy')), isNull);
   });
+
+  test('watch links give the room code for the TV', () {
+    expect(
+      watchCodeOf(Uri.parse('https://uno.refandi.my.id/watch/ABC123-0517')),
+      'ABC123-0517',
+    );
+    expect(
+      joinCodeOf(Uri.parse('https://uno.refandi.my.id/watch/ABC123-0517')),
+      isNull,
+      reason: 'a TV watches, it does not take a seat',
+    );
+    expect(
+      watchCodeOf(Uri.parse('https://uno.refandi.my.id/join/A-1')),
+      isNull,
+    );
+  });
 }

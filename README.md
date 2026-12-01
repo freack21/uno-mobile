@@ -86,6 +86,12 @@ host can start a rematch when the match is over. During online matches
 players can send quick reactions (a fixed set of emoji and phrases, no free
 text chat), and the host can start a rematch from the results.
 
+**Watching on a TV**: open `https://<host>/watch/ID-PASS` (or "Show on a
+TV" in the lobby) on a TV or computer everyone can see. It follows the room
+as a spectator: the top card, whose turn it is, how many cards everyone
+holds, what just happened, reactions and the scoreboard — never anyone's
+hand. Up to four screens can watch a room.
+
 ## More to play
 
 - **Bahasa Indonesia and English**: follows the device, or pick one on the

@@ -15,6 +15,7 @@ const indonesian = <String, String>{
       '+5 — pemain berikutnya ambil 5 dan kehilangan giliran.',
   '+{n} points · first to {target}': '+{n} poin · pertama capai {target}',
   '1 card': '1 kartu',
+  '1 match played': '1 pertandingan dimainkan',
   '1 player at the table': '1 pemain di meja',
   '1 · Call a color': '1 · Sebut warna',
   '1 · Call a number': '1 · Sebut angka',
@@ -144,6 +145,7 @@ const indonesian = <String, String>{
       'Kombo cepat menghabiskan kartu — simpan pasangan, jangan dipisah.',
   'Combos worth trying': 'Kombo yang patut dicoba',
   'Controls': 'Kontrol',
+  'Copy link': 'Salin link',
   'Create a room': 'Buat room',
   'Create room': 'Buat room',
   'DEALER': 'PEMBAGI',
@@ -162,6 +164,7 @@ const indonesian = <String, String>{
   'Discard All — also throw away every other card of that color from your hand.':
       'Discard All — buang juga semua kartu lain berwarna sama dari tanganmu.',
   'Doesn\'t match {color} or {card}': 'Tidak cocok dengan {color} atau {card}',
+  'Done': 'Selesai',
   'Doubles': 'Doubles',
   'Draw': 'Ambil',
   'Draw Color': 'Draw Color',
@@ -271,6 +274,7 @@ const indonesian = <String, String>{
   'Join my Last Card room {room} (password {pass}):':
       'Gabung ke room Last Card-ku {room} (kata sandi {pass}):',
   'Join room': 'Gabung room',
+  'Join this room': 'Gabung ke room ini',
   'Jump in now!': 'Jump in sekarang!',
   'Jump-In': 'Jump-In',
   'Jumping in skips everyone between the previous player and you.':
@@ -300,6 +304,7 @@ const indonesian = <String, String>{
   'Leave': 'Keluar',
   'Leave room': 'Keluar room',
   'Leave the room?': 'Keluar dari room?',
+  'Leave your room first': 'Keluar dari room-mu dulu',
   'Lifted cards are playable: pick from those.':
       'Kartu yang terangkat bisa dimainkan: pilih dari situ.',
   'Light': 'Terang',
@@ -390,6 +395,8 @@ const indonesian = <String, String>{
       'Hanya kartu {card} yang bisa ikut kombo ini',
   'Oops!': 'Waduh!',
   'Open': 'Buka',
+  'Open this address in the TV\'s or computer\'s browser. Everyone sees the table and the scores; nobody\'s cards are shown.':
+      'Buka alamat ini di browser TV atau komputer. Semua orang bisa melihat meja dan skor; kartu siapa pun tidak ditampilkan.',
   'Opponents': 'Lawan',
   'Orange': 'Oranye',
   'Others forget too: when someone is on one card without calling, LAST CARD turns red — tap it (or CATCH on their seat) to make them draw 2.':
@@ -513,7 +520,12 @@ const indonesian = <String, String>{
       'Seven-O aktif: 7 menukar kartu, 0 mengopernya berkeliling.',
   'Show final score': 'Lihat skor akhir',
   'Show me': 'Tunjukkan',
+  'Show on a TV': 'Tampilkan di TV',
+  'Show on a TV · {n} watching': 'Tampilkan di TV · {n} menonton',
+  'Show the game on a TV or a computer everyone can see. Hands stay hidden: only what is on the table is shown.':
+      'Tampilkan permainan di TV atau komputer yang bisa dilihat semua orang. Kartu di tangan tetap tersembunyi: hanya yang ada di meja yang ditampilkan.',
   'Shuffling': 'Mengocok',
+  'Shuffling and dealing…': 'Mengocok dan membagikan kartu…',
   'Single': 'Tunggal',
   'Skip': 'Skip',
   'Skip All': 'Skip All',
@@ -533,6 +545,7 @@ const indonesian = <String, String>{
   'Social': 'Gaul',
   'Sound effects': 'Efek suara',
   'Special cards': 'Kartu spesial',
+  'Spectators cannot play': 'Penonton tidak bisa main',
   'Stack a draw card or take +{n}': 'Tumpuk kartu plus atau ambil +{n}',
   'Stacking': 'Stacking',
   'Stacking: answer any draw card with one of equal or higher value (+4 on +2, +10 on +6, …).':
@@ -541,6 +554,7 @@ const indonesian = <String, String>{
       'Dek standar 108 kartu: angka 0–9, Skip, Reverse, +2 dalam empat warna, plus Wild dan Wild +4.',
   'Start here': 'Mulai di sini',
   'Start now': 'Mulai sekarang',
+  'Start watching': 'Mulai menonton',
   'Start {mode}': 'Mulai {mode}',
   'Stats': 'Statistik',
   'Stats & achievements': 'Statistik & pencapaian',
@@ -603,14 +617,18 @@ const indonesian = <String, String>{
       'Yang asli. Cocokkan, serang, habiskan kartumu.',
   'The ring around your seat shows the time left.':
       'Lingkaran di sekitar kursimu menunjukkan sisa waktu.',
+  'The room was closed': 'Room sudah ditutup',
   'The round winner scores the points of every card left in the other hands.':
       'Pemenang ronde mendapat poin dari semua kartu yang tersisa di tangan pemain lain.',
   'The server did not answer. Try again.': 'Server tidak merespons. Coba lagi.',
+  'The session is over. Thanks for playing!':
+      'Sesi sudah selesai. Terima kasih sudah main!',
   'Then add any other cards with the same number or symbol from your hand, in any color, in the same turn.':
       'Lalu tambahkan kartu lain dengan angka atau simbol yang sama dari tanganmu, warna apa pun, di giliran yang sama.',
   'Then put one of your unseen cards into the box. It is turned face up.':
       'Lalu masukkan salah satu kartu tertutupmu ke kotak. Kartu itu dibuka.',
   'Thinking': 'Berpikir',
+  'This room already has {n} spectators': 'Room ini sudah punya {n} penonton',
   'This room is full ({n} players)': 'Room ini penuh ({n} pemain)',
   'Ties are broken by card points, then at random.':
       'Jika seri, ditentukan oleh poin kartu, lalu secara acak.',
@@ -651,10 +669,14 @@ const indonesian = <String, String>{
   'Wait for the match to end': 'Tunggu pertandingan selesai',
   'Wait for your turn': 'Tunggu giliranmu',
   'Waiting for the host to start…': 'Menunggu host memulai…',
+  'Waiting for the next match…': 'Menunggu pertandingan berikutnya…',
+  'Watch a room': 'Tonton room',
+  'Watch on this screen': 'Tonton di layar ini',
   'Watch the deck: its top shows the face you would draw on the other side.':
       'Perhatikan dek: kartu teratasnya menunjukkan sisi yang akan kamu ambil di sisi sebaliknya.',
   'Watch the direction before playing a 0 — your hand goes to the next player.':
       'Perhatikan arah sebelum memainkan 0 — kartumu pindah ke pemain berikutnya.',
+  'Watching': 'Menonton',
   'When a +2 is played on you, answer with any +2 to pass the penalty on, adding 2.':
       'Saat +2 dimainkan ke kamu, balas dengan +2 apa pun untuk mengoper hukumannya, ditambah 2.',
   'When a Wild +4 hits you, choose Challenge or Take +4.':
@@ -841,6 +863,7 @@ const indonesian = <String, String>{
   '{names} lose a turn': '{names} kehilangan giliran',
   '{n} cards': '{n} kartu',
   '{n} left': 'sisa {n}',
+  '{n} matches played': '{n} pertandingan dimainkan',
   '{n} players at the table': '{n} pemain di meja',
   '{n} pts': '{n} poin',
   '{n} won': '{n} menang',

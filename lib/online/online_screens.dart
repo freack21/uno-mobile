@@ -21,6 +21,7 @@ import '../ui/theme.dart';
 import 'browser.dart';
 import 'online_tables.dart';
 import 'reactions.dart';
+import 'watch_screen.dart';
 import 'session.dart';
 
 OnlineSession get _session => OnlineSession.instance;
@@ -241,6 +242,22 @@ class _OnlineHomeScreenState extends State<OnlineHomeScreen> {
                   onPressed: _busy ? null : _join,
                   icon: const Icon(Icons.login_rounded),
                   label: Text(t('Join room')),
+                ),
+                const SizedBox(height: 6),
+                // This screen as the TV: watch without playing.
+                TextButton.icon(
+                  onPressed: _busy
+                      ? null
+                      : () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => WatchScreen(
+                              code: '${_room.text.trim()}-${_pass.text.trim()}',
+                            ),
+                          ),
+                        ),
+                  icon: const Icon(Icons.tv_rounded),
+                  label: Text(t('Watch on this screen')),
                 ),
               ],
             ),
@@ -615,10 +632,55 @@ class _InviteCard extends StatelessWidget {
             icon: const Icon(Icons.share_rounded),
             label: Text(t('Invite friends')),
           ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: () => _showTv(context),
+            icon: const Icon(Icons.tv_rounded),
+            label: Text(
+              (room['watching'] as int? ?? 0) > 0
+                  ? t('Show on a TV · {n} watching', {'n': room['watching']})
+                  : t('Show on a TV'),
+            ),
+          ),
         ],
       ),
     );
   }
+
+  /// How to put the game on a TV: open the watch link in its browser.
+  Future<void> _showTv(BuildContext context) => showDialog<void>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(t('Show on a TV'), style: font(20, weight: 650)),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            t(
+              "Open this address in the TV's or computer's browser. Everyone sees the table and the scores; nobody's cards are shown.",
+            ),
+            style: font(15, color: Palette.muted, height: 1.4),
+          ),
+          const SizedBox(height: 14),
+          SelectableText(_session.watchAddress, style: font(18, weight: 700)),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () async {
+            await Clipboard.setData(ClipboardData(text: _session.watchLink));
+            if (context.mounted) Navigator.pop(context);
+          },
+          child: Text(t('Copy link')),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(t('Done')),
+        ),
+      ],
+    ),
+  );
 }
 
 class _Players extends StatelessWidget {

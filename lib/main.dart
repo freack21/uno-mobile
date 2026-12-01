@@ -11,6 +11,7 @@ import 'package:last_card_core/i18n.dart';
 import 'online/browser.dart';
 import 'online/links.dart';
 import 'online/online_screens.dart';
+import 'online/watch_screen.dart';
 import 'ui/app_update.dart';
 import 'ui/home_screen.dart';
 import 'ui/lang_switch.dart';
@@ -28,7 +29,12 @@ Future<void> main() async {
   // Opened from an invite link: the page address on the web, the link that
   // launched the app on Android.
   final link = kIsWeb ? Uri.base : await AppLinks().getInitialLink();
-  runApp(LastCardApp(joinCode: link == null ? null : joinCodeOf(link)));
+  runApp(
+    LastCardApp(
+      joinCode: link == null ? null : joinCodeOf(link),
+      watchCode: link == null ? null : watchCodeOf(link),
+    ),
+  );
 }
 
 /// Lets an invite opened while the app runs bring up its room.
@@ -57,9 +63,12 @@ void _celebrate(Achievement a) {
 }
 
 class LastCardApp extends StatefulWidget {
-  const LastCardApp({super.key, this.joinCode});
+  const LastCardApp({super.key, this.joinCode, this.watchCode});
 
   final String? joinCode;
+
+  /// Opened on a TV to watch a room.
+  final String? watchCode;
 
   @override
   State<LastCardApp> createState() => _LastCardAppState();
@@ -143,8 +152,15 @@ class _LastCardAppState extends State<LastCardApp> with WidgetsBindingObserver {
       builder: (context, child) => ColoredBox(
         color: Palette.ink,
         child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
+          child: ValueListenableBuilder<bool>(
+            // The TV screen uses the whole width.
+            valueListenable: fullWidth,
+            builder: (context, full, child) => ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: full ? double.infinity : 520,
+              ),
+              child: child,
+            ),
             child: Stack(
               children: [
                 ?child,
@@ -159,7 +175,9 @@ class _LastCardAppState extends State<LastCardApp> with WidgetsBindingObserver {
           ),
         ),
       ),
-      home: HomeScreen(joinCode: widget.joinCode),
+      home: widget.watchCode != null
+          ? WatchScreen(code: widget.watchCode)
+          : HomeScreen(joinCode: widget.joinCode),
     );
   }
 }

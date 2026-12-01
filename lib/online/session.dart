@@ -95,11 +95,30 @@ class OnlineSession extends ChangeNotifier {
     return '$origin/join/$roomId-$password';
   }
 
+  /// Link that opens this room on a TV as a spectator.
+  String get watchLink => inviteLink.replaceFirst('/join/', '/watch/');
+
+  /// [watchLink] without the scheme, short enough to type on a TV remote.
+  String get watchAddress => watchLink.replaceFirst(RegExp(r'^https?://'), '');
+
   // --------------------------------------------------------------- rooms
 
   Future<String?> create() => _enter({'t': 'create'});
 
   /// A Quick Match table with whoever else is looking.
+  /// Watches a room without playing (a TV everyone can see).
+  Future<String?> watch(String room, String pass) {
+    spectating = true;
+    return _enter({
+      't': 'watch',
+      'room': room.trim().toUpperCase(),
+      'pass': pass.trim(),
+    });
+  }
+
+  /// Watching rather than playing.
+  bool spectating = false;
+
   /// Today's daily challenge game, run by the server.
   Future<String?> dailyStart({required String device, required String name}) =>
       _enter({'t': 'daily_start', 'device': device, 'name': name});
@@ -151,6 +170,7 @@ class OnlineSession extends ChangeNotifier {
 
   void leave() {
     _send({'t': 'leave'});
+    spectating = false;
     writeStored(_storeKey, null);
     _stay = false;
     room = null;
@@ -258,7 +278,11 @@ class OnlineSession extends ChangeNotifier {
       final id = roomId;
       final pass = password;
       if (id != null && pass != null) {
-        _send({'t': 'join', 'room': id, 'pass': pass, 'token': _token});
+        _send(
+          spectating
+              ? {'t': 'watch', 'room': id, 'pass': pass}
+              : {'t': 'join', 'room': id, 'pass': pass, 'token': _token},
+        );
       }
     });
   }
@@ -278,9 +302,9 @@ class OnlineSession extends ChangeNotifier {
       case 'welcome':
         roomId = msg['room'] as String;
         password = msg['pass'] as String;
-        _token = msg['token'] as String;
-        // A daily game is not a room to come back to later.
-        if (msg['daily'] == true) break;
+        _token = msg['token'] as String?;
+        // Daily games and watching are not rooms to come back to later.
+        if (msg['daily'] == true || msg['spectator'] == true) break;
         writeStored(
           _storeKey,
           jsonEncode({'room': roomId, 'pass': password, 'token': _token}),
