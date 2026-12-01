@@ -94,7 +94,9 @@ class Seats {
 // --------------------------------------------------------- shedding game
 
 /// The state of [g] as seen from [viewer]'s seat.
-Map<String, Object?> gameView(Game g, int viewer) {
+/// With [spectator], seats are seen from [viewer] but no hand is shown at
+/// all (a screen everyone in the room can see).
+Map<String, Object?> gameView(Game g, int viewer, {bool spectator = false}) {
   final s = Seats(viewer, g.players.length);
   var hiddenId = -1;
   GameCard hide(GameCard c) {
@@ -118,7 +120,8 @@ Map<String, Object?> gameView(Game g, int viewer) {
           'out': p.out,
           'called': p.calledLast,
           'hand': [
-            for (final c in p.hand) cardToJson(p.seat == viewer ? c : hide(c)),
+            for (final c in p.hand)
+              cardToJson(p.seat == viewer && !spectator ? c : hide(c)),
           ],
         },
     ],
@@ -135,7 +138,7 @@ Map<String, Object?> gameView(Game g, int viewer) {
     'pending': g.pendingDraw,
     // Whether the bluff was real stays on the server.
     'challenger': s.toLocalOrNull(g.challenge?.offender),
-    'drawn': g.drawnCard != null && g.current == viewer
+    'drawn': g.drawnCard != null && g.current == viewer && !spectator
         ? cardToJson(g.drawnCard!)
         : null,
     'vulnerable': s.toLocalOrNull(g.vulnerable),

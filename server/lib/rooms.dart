@@ -47,6 +47,9 @@ const quickSize = 4;
 
 const maxMembers = 6;
 
+/// Screens watching a room (a TV in the living room), at most this many.
+const maxSpectators = 4;
+
 /// Reactions are picked from a fixed list in the app (emoji and phrases).
 const reactionCount = 12;
 const reactionGap = Duration(milliseconds: 1000);
@@ -363,6 +366,9 @@ class Room {
 
   bool get anyoneOnline => members.any((m) => m.online);
 
+  /// Connections watching without playing.
+  final Set<Connection> spectators = {};
+
   String randomName() {
     for (var i = 0; i < 200; i++) {
       final name =
@@ -387,13 +393,16 @@ class Room {
 
   // -------------------------------------------------------------- views
 
-  Map<String, Object?> view(Member you) {
+  /// The room for [you]; null for a spectator.
+  Map<String, Object?> view(Member? you) {
     final m = match;
     return {
       't': 'room',
       'id': id,
       'pass': password,
-      'you': you.id,
+      'you': you?.id,
+      'spectator': you == null,
+      'watching': spectators.length,
       'host': hostId,
       'members': [
         for (final x in members)
@@ -424,13 +433,28 @@ class Room {
     for (final x in members) {
       x.connection?.send(view(x));
     }
+    final watching = view(null);
+    for (final c in spectators) {
+      c.send(watching);
+    }
   }
 
-  /// The match as seen from [seat].
-  Map<String, Object?> matchView(Match m, int seat) {
+  /// Sends to everyone watching.
+  void toSpectators(Map<String, Object?> msg) {
+    for (final c in spectators) {
+      c.send(msg);
+    }
+  }
+
+  /// The match as seen from [seat]; a [spectator] sees no hand at all and
+  /// only the notes meant for everyone.
+  Map<String, Object?> matchView(Match m, int seat, {bool spectator = false}) {
     final s = Seats(seat, m.seats.length);
     final t = m.table;
-    final notes = [for (final n in t.notes) n.toJson(s.toLocal)];
+    final notes = [
+      for (final n in t.notes)
+        if (!spectator || n.forSeat == null) n.toJson(s.toLocal),
+    ];
     final base = <String, Object?>{
       't': 'match',
       'id': m.id,
@@ -447,7 +471,7 @@ class Room {
         return {
           ...base,
           'kind': 'shed',
-          'view': gameView(t.game, seat),
+          'view': gameView(t.game, seat, spectator: spectator),
           'opening': t.opening,
           'thinking': s.toLocalOrNull(t.thinkingSeat),
           'clockMs': deadline == null
@@ -486,6 +510,7 @@ class Room {
       if (id == null) continue;
       member(id)?.connection?.send(matchView(m, seat));
     }
+    if (spectators.isNotEmpty) toSpectators(matchView(m, 0, spectator: true));
   }
 
   // ------------------------------------------------------------ matches
@@ -702,6 +727,8 @@ class Room {
   }
 
   void dispose() {
+    toSpectators({'t': 'error', 'msg': 'The room was closed', 'fatal': true});
+    spectators.clear();
     quickTimer?.cancel();
     match?.table.dispose();
   }
@@ -806,6 +833,17 @@ class Lobby {
     Room? room;
     Member? me;
 
+    /// The room this connection watches as a spectator.
+    Room? watching;
+
+    void unwatch() {
+      final w = watching;
+      if (w == null) return;
+      watching = null;
+      w.spectators.remove(c);
+      w.broadcastRoom();
+    }
+
     // The English text plus its template and values, so each app can show
     // it in its own language.
     void error(String text, [Map<String, Object?> args = const {}]) =>
@@ -849,9 +887,38 @@ class Lobby {
     void onMessage(Map<String, dynamic> msg) {
       final r = room;
       final m = me;
+      // A spectator only watches.
+      if (watching != null && msg['t'] != 'ping' && msg['t'] != 'leave') {
+        return error('Spectators cannot play');
+      }
       switch (msg['t']) {
         case 'ping':
           c.send({'t': 'pong'});
+        case 'watch':
+          final target = rooms['${msg['room'] ?? ''}'.toUpperCase().trim()];
+          if (target == null ||
+              target.password != '${msg['pass'] ?? ''}'.trim()) {
+            return error('Wrong room ID or password');
+          }
+          if (r != null) return error('Leave your room first');
+          if (target.spectators.length >= maxSpectators) {
+            return error('This room already has {n} spectators', {
+              'n': maxSpectators,
+            });
+          }
+          watching = target;
+          target.spectators.add(c);
+          c.send({
+            't': 'welcome',
+            'room': target.id,
+            'pass': target.password,
+            'spectator': true,
+          });
+          target.broadcastRoom();
+          final match = target.match;
+          if (match != null) {
+            c.send(target.matchView(match, 0, spectator: true));
+          }
         case 'daily_get':
           final date = msg['date'] as String? ?? dailyDate(DateTime.now());
           c.send(daily.view(date, msg['device'] as String?));
@@ -943,6 +1010,9 @@ class Lobby {
           target.members.add(joined);
           target.hostId ??= joined.id;
           attach(target, joined);
+        case 'leave' when watching != null:
+          unwatch();
+          c.send({'t': 'left'});
         case 'leave':
           if (r == null || m == null) return;
           r.remove(m);
@@ -962,6 +1032,7 @@ class Lobby {
     }
 
     void onClose() {
+      unwatch();
       final r = room;
       final m = me;
       if (r == null || m == null || m.connection != c) return;
@@ -1047,9 +1118,11 @@ class Lobby {
         final last = m.lastReaction;
         if (last != null && now.difference(last) < reactionGap) return;
         m.lastReaction = now;
+        final reaction = {'t': 'react', 'from': m.id, 'r': pick};
         for (final x in r.members) {
-          x.connection?.send({'t': 'react', 'from': m.id, 'r': pick});
+          x.connection?.send(reaction);
         }
+        r.toSpectators(reaction);
       case 'end':
         if (!host) return error('Only the host can end the session');
         r.finished = true;

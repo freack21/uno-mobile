@@ -532,6 +532,61 @@ void main() {
     await again.close();
   });
 
+  test('a TV can watch a room without seeing any hand', () async {
+    final (cs, id, pass) = await room(1);
+    final tv = await Client.connect(port);
+    tv.send({'t': 'watch', 'room': id, 'pass': '0000'});
+    expect(
+      (await tv.next((m) => isType(m, 'error')))['msg'],
+      contains('Wrong'),
+    );
+    tv.send({'t': 'watch', 'room': id, 'pass': pass});
+    final w = await tv.next((m) => isType(m, 'welcome'));
+    expect(w['spectator'], isTrue);
+    expect(w['token'], isNull);
+    final view = await tv.next((m) => isType(m, 'room'));
+    expect(view['spectator'], isTrue);
+    expect(view['you'], isNull);
+    expect(view['watching'], 1);
+    expect((view['members'] as List).length, 2, reason: 'not a player');
+    // Players see that someone is watching.
+    await cs[0].next((m) => isType(m, 'room') && m['watching'] == 1);
+
+    cs[0].send({'t': 'setup', 'mode': 'classic', 'bots': 1});
+    cs[0].send({'t': 'start'});
+    final match = await tv.next((m) => isType(m, 'match'));
+    final players = match['view']['players'] as List;
+    expect(players.length, 3);
+    for (final p in players) {
+      for (final card in p['hand'] as List) {
+        expect((card as List).first as int, isNegative, reason: 'hidden');
+      }
+    }
+    expect(match['view']['drawn'], isNull);
+    tv.send({'t': 'act', 'a': 'draw'});
+    expect(
+      (await tv.next((m) => isType(m, 'error'), from: tv.inbox.length))['msg'],
+      'Spectators cannot play',
+    );
+
+    // At most four screens.
+    final more = [for (var i = 0; i < 4; i++) await Client.connect(port)];
+    for (final x in more) {
+      x.send({'t': 'watch', 'room': id, 'pass': pass});
+    }
+    final refused = await more.last.next(
+      (m) => isType(m, 'error') || isType(m, 'welcome'),
+    );
+    expect(refused['t'], 'error');
+    expect(refused['msg'], contains('4 spectators'));
+
+    tv.send({'t': 'leave'});
+    await tv.next((m) => isType(m, 'left'));
+    for (final x in [...cs, tv, ...more]) {
+      await x.close();
+    }
+  });
+
   test('reactions reach everyone, from a fixed list, rate limited', () async {
     final (cs, _, _) = await room(1);
     final me = (await cs[0].next((m) => isType(m, 'room')))['you'];
