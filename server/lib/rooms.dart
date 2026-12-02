@@ -135,6 +135,9 @@ class Member {
   DateTime? lastReaction;
   Connection? connection;
   int points = 0;
+
+  /// Sits out the matches and watches them instead.
+  bool watchOnly = false;
   bool get online => connection != null;
 
   Map<String, Object?> toJson() => {
@@ -143,14 +146,18 @@ class Member {
     'name': name,
     'color': color,
     'points': points,
+    'watchOnly': watchOnly,
   };
 
-  static Member fromJson(Map<String, dynamic> j) => Member(
-    j['id'] as String,
-    j['token'] as String,
-    j['name'] as String,
-    j['color'] as int,
-  )..points = j['points'] as int;
+  static Member fromJson(Map<String, dynamic> j) =>
+      Member(
+          j['id'] as String,
+          j['token'] as String,
+          j['name'] as String,
+          j['color'] as int,
+        )
+        ..points = j['points'] as int
+        ..watchOnly = j['watchOnly'] as bool? ?? false;
 }
 
 class Setup {
@@ -413,6 +420,7 @@ class Room {
             'online': x.online,
             'color': x.color,
             'points': x.points,
+            'watchOnly': x.watchOnly,
             'playing': m != null && !m.table.isOver && m.seatOf(x.id) != null,
           },
       ],
@@ -511,7 +519,19 @@ class Room {
       if (id == null) continue;
       member(id)?.connection?.send(matchView(m, seat));
     }
-    if (spectators.isNotEmpty) toSpectators(matchView(m, 0, spectator: true));
+    // Spectators, and members without a seat (watching, late or gone out),
+    // see the table without any hand.
+    final outside = [
+      for (final x in members)
+        if (x.connection != null && m.seatOf(x.id) == null) x.connection!,
+    ];
+    if (spectators.isNotEmpty || outside.isNotEmpty) {
+      final view = matchView(m, 0, spectator: true);
+      toSpectators(view);
+      for (final c in outside) {
+        c.send(view);
+      }
+    }
   }
 
   // ------------------------------------------------------------ matches
@@ -525,7 +545,7 @@ class Room {
     final mode = setup.mode;
     final people = [
       for (final m in members)
-        if (m.online) m,
+        if (m.online && !m.watchOnly) m,
     ];
     final total = people.length + setup.bots;
     final rules = setup.rules;
@@ -545,24 +565,26 @@ class Room {
         'n': maxPlayers,
       });
     }
-    final seats = <String?>[
-      for (final p in people) p.id,
-      for (var i = 0; i < setup.bots; i++) null,
-    ];
-    final names = <String>[
-      for (final p in people) p.name,
-      for (var i = 0; i < setup.bots; i++) '${_botNames[i]} (bot)',
-    ];
-    final humans = {for (var i = 0; i < people.length; i++) i};
     // People keep their lobby color; bots take the free ones.
     final free = [
       for (var i = 0; i < maxMembers; i++)
         if (!people.any((p) => p.color == i)) i,
     ];
-    final colors = [
-      for (final p in people) p.color,
-      for (var i = 0; i < setup.bots; i++) free[i % free.length],
+    final sitters = <({String? id, String name, int color})>[
+      for (final p in people) (id: p.id, name: p.name, color: p.color),
+      for (var i = 0; i < setup.bots; i++)
+        (id: null, name: '${_botNames[i]} (bot)', color: free[i % free.length]),
     ];
+    // A fresh seating every match; the daily deal keeps its fixed seats so
+    // it is the same for everyone.
+    if (dailyDate == null) sitters.shuffle(rng);
+    final seats = [for (final x in sitters) x.id];
+    final names = [for (final x in sitters) x.name];
+    final colors = [for (final x in sitters) x.color];
+    final humans = {
+      for (var i = 0; i < seats.length; i++)
+        if (seats[i] != null) i,
+    };
     final TableRuntime table;
     switch (mode.kind) {
       case GameKind.shedding:
@@ -800,7 +822,7 @@ class Lobby {
     r.quickTimer?.cancel();
     r.quickAt = null;
     quick.removeWhere((_, q) => q == r);
-    final people = r.members.where((m) => m.online).length;
+    final people = r.members.where((m) => m.online && !m.watchOnly).length;
     if (people == 0) return;
     r.setup.bots = max(0, quickSize - people);
     final problem = r.start();
@@ -894,7 +916,15 @@ class Lobby {
       r.broadcastRoom();
       final match = r.match;
       final seat = match?.seatOf(m.id);
-      if (match != null && seat != null) c.send(r.matchView(match, seat));
+      if (match != null && !match.table.isOver) {
+        c.send(
+          seat != null
+              ? r.matchView(match, seat)
+              : r.matchView(match, 0, spectator: true),
+        );
+      } else if (match != null && seat != null) {
+        c.send(r.matchView(match, seat));
+      }
     }
 
     Member newMember(Room r) => Member(
@@ -1134,6 +1164,9 @@ class Lobby {
         if (!r.act(m, msg)) {
           m.connection?.send({'t': 'rejected'});
         }
+      case 'watch_only':
+        m.watchOnly = msg['on'] == true;
+        r.broadcastRoom();
       case 'react':
         // A fixed set only (no free text), at most one every second.
         final pick = msg['r'];

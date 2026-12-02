@@ -205,9 +205,13 @@ void main() {
       ];
       final ca = (a['colors'] as List).cast<int>();
       final cb = (b['colors'] as List).cast<int>();
-      expect(ca.take(2), lobbyColors);
+      // Seats are shuffled, and each view starts at its own seat.
+      expect(ca.first, lobbyColors[0]);
+      expect(cb.first, lobbyColors[1]);
+      expect(ca, contains(lobbyColors[1]));
       expect(ca.toSet().length, 2 + bots, reason: 'bots get free colors');
-      expect([...cb.skip(cb.length - 1), ...cb.take(cb.length - 1)], ca);
+      final shift = ca.indexOf(lobbyColors[1]);
+      expect([...ca.skip(shift), ...ca.take(shift)], cb);
 
       // Nobody acts: idle turns are played for them until the end.
       final done = await cs[0].next(
@@ -669,6 +673,51 @@ void main() {
       await c.close();
     }
   });
+
+  test(
+    'a member can sit out and watch; seats are shuffled each match',
+    () async {
+      await slowTable();
+      final (cs, _, _) = await room(2);
+      final watcher = (await cs[2].next((m) => isType(m, 'room')))['you'];
+      cs[2].send({'t': 'watch_only', 'on': true});
+      await cs[0].next(
+        (m) =>
+            isType(m, 'room') &&
+            (m['members'] as List).any(
+              (x) => x['id'] == watcher && x['watchOnly'] == true,
+            ),
+      );
+      cs[0].send({'t': 'setup', 'mode': 'classic', 'bots': 2});
+      final orders = <String>{};
+      for (var i = 0; i < 8; i++) {
+        final from = cs[2].inbox.length;
+        cs[0].send({'t': 'start'});
+        final seen = await cs[2].next((m) => isType(m, 'match'), from: from);
+        final players = seen['view']['players'] as List;
+        expect(players.length, 4, reason: 'two people and two bots');
+        expect(
+          [
+            for (final p in players)
+              for (final c in p['hand'] as List) (c as List).first as int,
+          ].every((id) => id < 0),
+          isTrue,
+          reason: 'a watcher sees no hand',
+        );
+        orders.add(players.map((p) => p['name']).join(','));
+        final stop = cs[0].inbox.length;
+        cs[0].send({'t': 'abort'});
+        await cs[0].next(
+          (m) => isType(m, 'room') && m['playing'] == false,
+          from: stop,
+        );
+      }
+      expect(orders.length, greaterThan(1), reason: 'seating is random');
+      for (final c in cs) {
+        await c.close();
+      }
+    },
+  );
 
   test('reactions reach everyone, from a fixed list, rate limited', () async {
     final (cs, _, _) = await room(1);
