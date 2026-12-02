@@ -67,20 +67,20 @@ jobs:
             curl -fsS http://127.0.0.1:8080/healthz >/dev/null && break
             sleep 1
           done
-          curl -fsS http://127.0.0.1:8080/healthz | grep -qx ok
-          curl -fsS http://127.0.0.1:8080/ | grep -q '<title>Last Card</title>'
-          curl -fsSI http://127.0.0.1:8080/ | grep -qi '^cache-control: no-cache'
-          curl -fsSI http://127.0.0.1:8080/sw.js | grep -qi '^cache-control: no-cache'
-          if curl -fsS http://127.0.0.1:8080/sw.js | grep -q __BUILD_VERSION__; then
+          curl -fsS http://127.0.0.1:8080/healthz | grep -x ok >/dev/null
+          curl -fsS http://127.0.0.1:8080/ | grep '<title>Last Card</title>' >/dev/null
+          curl -fsSI http://127.0.0.1:8080/ | grep -i '^cache-control: no-cache' >/dev/null
+          curl -fsSI http://127.0.0.1:8080/sw.js | grep -i '^cache-control: no-cache' >/dev/null
+          if curl -fsS http://127.0.0.1:8080/sw.js | grep __BUILD_VERSION__ >/dev/null; then
             echo "sw.js was not stamped"; exit 1
           fi
-          curl -fsS http://127.0.0.1:8080/manifest.json | grep -q '"display": "standalone"'
-          main_js=$(curl -fsS http://127.0.0.1:8080/precache_manifest.json | grep -o 'main\.dart\.[0-9a-f]*\.js' | head -n1)
-          curl -fsSI "http://127.0.0.1:8080/$main_js" | grep -qi 'cache-control: public, max-age=31536000, immutable'
-          curl -fsSI http://127.0.0.1:8080/canvaskit/canvaskit.wasm | grep -qi '^content-type: application/wasm'
+          curl -fsS http://127.0.0.1:8080/manifest.json | grep '"display": "standalone"' >/dev/null
+          main_js=$(curl -fsS http://127.0.0.1:8080/precache_manifest.json | grep -o 'main\.dart\.[0-9a-f]*\.js' | sed -n 1p)
+          curl -fsSI "http://127.0.0.1:8080/$main_js" | grep -i 'cache-control: public, max-age=31536000, immutable' >/dev/null
+          curl -fsSI http://127.0.0.1:8080/canvaskit/canvaskit.wasm | grep -i '^content-type: application/wasm' >/dev/null
           # SPA fallback, and redirects never carry the container port.
-          curl -fsS http://127.0.0.1:8080/some/deep/link | grep -q '<title>Last Card</title>'
-          if curl -sSI http://127.0.0.1:8080/icons | grep -qi '^location: http'; then
+          curl -fsS http://127.0.0.1:8080/some/deep/link | grep '<title>Last Card</title>' >/dev/null
+          if curl -sSI http://127.0.0.1:8080/icons | grep -i '^location: http' >/dev/null; then
             echo "absolute redirect"; exit 1
           fi
           test "$(docker exec app id -u)" != "0"
@@ -88,7 +88,7 @@ jobs:
             [ "$(docker inspect -f '{{.State.Health.Status}}' app)" = healthy ] && break
             sleep 3
           done
-          docker inspect -f '{{.State.Health.Status}}' app | grep -qx healthy
+          docker inspect -f '{{.State.Health.Status}}' app | grep -x healthy >/dev/null
           # WebSocket upgrade through nginx to the game server.
           code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 --http1.1 \
             -H 'Connection: Upgrade' -H 'Upgrade: websocket' \
@@ -100,7 +100,7 @@ jobs:
             [ "$(docker inspect -f '{{.State.Health.Status}}' server)" = healthy ] && break
             sleep 3
           done
-          docker inspect -f '{{.State.Health.Status}}' server | grep -qx healthy
+          docker inspect -f '{{.State.Health.Status}}' server | grep -x healthy >/dev/null
           docker stop -t 10 app server
           test "$(docker inspect -f '{{.State.ExitCode}}' app)" = "0"
       - name: Container logs
