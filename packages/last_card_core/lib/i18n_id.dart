@@ -49,7 +49,7 @@ const indonesian = <String, String>{
   'A game against bots will restart.': 'Game melawan bot akan dimulai ulang.',
   'A long stack is a big swing — be ready when the player before you is low on cards.':
       'Tumpukan panjang bisa membalikkan keadaan — bersiaplah saat pemain sebelum kamu tinggal sedikit kartu.',
-  'A match is running': 'Pertandingan sedang berjalan',
+  'A match is running': 'Permainan sedang berjalan',
   'A match is running — you join the next one':
       'Pertandingan sedang berjalan — kamu ikut yang berikutnya',
   'A number is crossed off your track if it fits.':
@@ -292,6 +292,7 @@ const indonesian = <String, String>{
   'Keep a big draw card to bounce a stack back.':
       'Simpan kartu plus besar untuk memantulkan tumpukan.',
   'Keep drawing until a card fits': 'Terus ambil sampai ada yang cocok',
+  'Keep watching': 'Tetap nonton',
   'Keep your thumb near HOLD — hard bots react in under half a second.':
       'Siapkan jempolmu dekat HOLD — bot Sulit bereaksi kurang dari setengah detik.',
   'LAST': 'LAST',
@@ -543,6 +544,8 @@ const indonesian = <String, String>{
   'Shuffling': 'Mengocok',
   'Shuffling and dealing…': 'Mengocok dan membagikan kartu…',
   'Single': 'Tunggal',
+  'Sit out the matches and follow them like on a TV.':
+      'Tidak ikut main, cukup nonton seperti di TV.',
   'Skip': 'Skip',
   'Skip All': 'Skip All',
   'Skip All — everyone else is skipped and you play again.':
@@ -696,10 +699,12 @@ const indonesian = <String, String>{
   'Waiting for the first move…': 'Menunggu langkah pertama…',
   'Waiting for the host to start…': 'Menunggu host memulai…',
   'Waiting for the next match…': 'Menunggu pertandingan berikutnya…',
+  'Watch': 'Tonton',
   'Watch a room': 'Tonton room',
   'Watch another room': 'Tonton room lain',
   'Watch link copied': 'Link tonton disalin',
   'Watch on this screen': 'Tonton di layar ini',
+  'Watch only': 'Nonton saja',
   'Watch our Last Card game live:':
       'Tonton permainan Last Card kami secara langsung:',
   'Watch the deck: its top shows the face you would draw on the other side.':
@@ -707,6 +712,7 @@ const indonesian = <String, String>{
   'Watch the direction before playing a 0 — your hand goes to the next player.':
       'Perhatikan arah sebelum memainkan 0 — kartumu pindah ke pemain berikutnya.',
   'Watching': 'Menonton',
+  'Watching only': 'Hanya menonton',
   'When a +2 is played on you, answer with any +2 to pass the penalty on, adding 2.':
       'Saat +2 dimainkan ke kamu, balas dengan +2 apa pun untuk mengoper hukumannya, ditambah 2.',
   'When a Wild +4 hits you, choose Challenge or Take +4.':

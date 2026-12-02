@@ -37,10 +37,15 @@ const _gold = Color(0xFFF4B620);
 /// from outside — top card, turn, how many cards each player holds, what just
 /// happened, and the scores. Nobody's hand is ever shown.
 class WatchScreen extends StatefulWidget {
-  const WatchScreen({super.key, this.code});
+  const WatchScreen({super.key, this.code}) : inRoom = false;
+
+  /// A member of the room watching from its lobby: no connect form, and
+  /// leaving goes back to the lobby without leaving the room.
+  const WatchScreen.fromLobby({super.key}) : code = null, inRoom = true;
 
   /// "ROOMID-1234" from a watch link; asked for when missing.
   final String? code;
+  final bool inRoom;
 
   @override
   State<WatchScreen> createState() => _WatchScreenState();
@@ -51,7 +56,7 @@ class _WatchScreenState extends State<WatchScreen> {
   late final _pass = TextEditingController(text: _part(1));
   bool _busy = false;
   String? _error;
-  bool _watching = false;
+  late bool _watching = widget.inRoom;
 
   String _part(int i) {
     final c = widget.code;
@@ -71,7 +76,7 @@ class _WatchScreenState extends State<WatchScreen> {
   void dispose() {
     fullWidth.value = false;
     _session.removeListener(_changed);
-    if (_watching) _session.leave();
+    if (_watching && !widget.inRoom) _session.leave();
     _room.dispose();
     _pass.dispose();
     super.dispose();
@@ -79,6 +84,12 @@ class _WatchScreenState extends State<WatchScreen> {
 
   void _changed() {
     if (!mounted) return;
+    if (widget.inRoom && _session.room == null) {
+      // Left the room (or it closed): nothing to watch from here.
+      _watching = false;
+      Navigator.of(context).maybePop();
+      return;
+    }
     // The room was closed, or the server refused for good.
     if (_watching && _session.room == null && !_session.spectating) {
       _watching = false;
@@ -105,6 +116,10 @@ class _WatchScreenState extends State<WatchScreen> {
   /// Stops watching: back to the connect form, or home when there is none
   /// under it (the app was opened from a watch link).
   void _stopWatching() {
+    if (widget.inRoom) {
+      Navigator.of(context).pop();
+      return;
+    }
     if (_watching) {
       _watching = false;
       _session.leave();
@@ -113,6 +128,10 @@ class _WatchScreenState extends State<WatchScreen> {
   }
 
   void _exit() {
+    if (widget.inRoom) {
+      Navigator.of(context).pop();
+      return;
+    }
     _stopWatching();
     final nav = Navigator.of(context);
     if (nav.canPop()) {
@@ -157,6 +176,7 @@ class _WatchScreenState extends State<WatchScreen> {
               final header = _Header(
                 room: room,
                 wide: wide,
+                inRoom: widget.inRoom,
                 onExit: _exit,
                 onStop: _stopWatching,
               );
@@ -320,12 +340,14 @@ class _Header extends StatelessWidget {
   const _Header({
     required this.room,
     required this.wide,
+    required this.inRoom,
     required this.onExit,
     required this.onStop,
   });
 
   final Map<String, dynamic> room;
   final bool wide;
+  final bool inRoom;
   final VoidCallback onExit;
   final VoidCallback onStop;
 
@@ -377,28 +399,35 @@ class _Header extends StatelessWidget {
           const SoundButton(),
           const LangButton(),
           const ThemeButton(),
-          PopupMenuButton<String>(
-            tooltip: t('Leave'),
-            color: Palette.surface,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            icon: Icon(Icons.logout_rounded, color: Palette.text),
-            onSelected: (v) => v == 'room' ? onStop() : onExit(),
-            itemBuilder: (context) => [
-              PopupMenuItem(
-                value: 'room',
-                child: Text(
-                  t('Watch another room'),
-                  style: font(15, weight: 550),
+          if (inRoom)
+            IconButton(
+              tooltip: t('Back to lobby'),
+              onPressed: onExit,
+              icon: Icon(Icons.logout_rounded, color: Palette.text),
+            )
+          else
+            PopupMenuButton<String>(
+              tooltip: t('Leave'),
+              color: Palette.surface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              icon: Icon(Icons.logout_rounded, color: Palette.text),
+              onSelected: (v) => v == 'room' ? onStop() : onExit(),
+              itemBuilder: (context) => [
+                PopupMenuItem(
+                  value: 'room',
+                  child: Text(
+                    t('Watch another room'),
+                    style: font(15, weight: 550),
+                  ),
                 ),
-              ),
-              PopupMenuItem(
-                value: 'exit',
-                child: Text(t('Stop watching'), style: font(15, weight: 550)),
-              ),
-            ],
-          ),
+                PopupMenuItem(
+                  value: 'exit',
+                  child: Text(t('Stop watching'), style: font(15, weight: 550)),
+                ),
+              ],
+            ),
         ],
       ),
     );

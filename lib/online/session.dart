@@ -81,6 +81,16 @@ class OnlineSession extends ChangeNotifier {
         (m) => m['id'] == myId && m['playing'] == true,
       );
 
+  /// Whether this member sits out the matches to watch them.
+  bool get watchOnly =>
+      (room?['members'] as List?)?.any(
+        (m) => m['id'] == myId && m['watchOnly'] == true,
+      ) ??
+      false;
+
+  /// Sits out the next matches (and watches them), or plays again.
+  void setWatchOnly(bool on) => _send({'t': 'watch_only', 'on': on});
+
   /// Whether this room is a daily challenge (one game, no host controls).
   bool get isDaily => room?['daily'] == true;
 

@@ -132,7 +132,20 @@ class GameController extends ChangeNotifier {
 
   /// The human is out of the match (knocked out), so their game is over.
   bool get humanOut => me.out;
-  bool get showResults => game.isRoundOver || humanOut;
+
+  /// Knocked out of an online match but staying to watch the others.
+  bool watchingOn = false;
+
+  /// Out of the match and not watching: the results stay up.
+  bool get outAndDone => humanOut && !watchingOn;
+
+  bool get showResults => game.isRoundOver || outAndDone;
+
+  /// Hides the results and follows the rest of the match.
+  void keepWatching() {
+    watchingOn = true;
+    notifyListeners();
+  }
 
   void _newGame() {
     _cancelAll();

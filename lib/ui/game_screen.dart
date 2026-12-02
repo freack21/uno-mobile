@@ -2059,7 +2059,7 @@ class _ResultsState extends State<_Results> {
     final c = widget.controller;
     final g = c.game;
     final rules = g.rules;
-    final matchOver = g.isMatchOver || c.humanOut;
+    final matchOver = g.isMatchOver || c.outAndDone;
     final winnerSeat = g.lastRound?.winner;
     final iWon = g.isMatchOver
         ? (g.matchWinner.isHuman ||
@@ -2068,7 +2068,7 @@ class _ResultsState extends State<_Results> {
               (winnerSeat != null && g.isTeammate(0, winnerSeat));
 
     final String title;
-    if (c.humanOut && !g.isMatchOver) {
+    if (c.outAndDone && !g.isMatchOver) {
       title = t("You're out");
     } else if (g.isMatchOver) {
       final a = {'a': g.matchWinner.name};
@@ -2150,7 +2150,19 @@ class _ResultsState extends State<_Results> {
                         textAlign: TextAlign.center,
                         style: font(14, weight: 600, color: Palette.muted),
                       )
-                    else ...[
+                    else if (!g.isMatchOver) ...[
+                      // Out early: the others play on.
+                      FilledButton.icon(
+                        onPressed: c.keepWatching,
+                        icon: const Icon(Icons.visibility_rounded),
+                        label: Text(t('Keep watching')),
+                      ),
+                      const SizedBox(height: 10),
+                      OutlinedButton(
+                        onPressed: widget.onMenu,
+                        child: Text(t('Back to lobby')),
+                      ),
+                    ] else ...[
                       if (widget.onRematch != null) ...[
                         FilledButton.icon(
                           onPressed: widget.onRematch,

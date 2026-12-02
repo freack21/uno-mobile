@@ -360,6 +360,15 @@ class _LobbyScreenState extends State<LobbyScreen> with WidgetsBindingObserver {
     final mine = (room['members'] as List).any(
       (m) => m['id'] == _session.myId && m['playing'] == true,
     );
+    // Watchers follow each new match on the TV view.
+    if (playing &&
+        !mine &&
+        _session.watchOnly &&
+        room['matchId'] != _shownMatch &&
+        !_inMatch) {
+      _shownMatch = room['matchId'] as int?;
+      _openWatch();
+    }
     if (playing &&
         mine &&
         match != null &&
@@ -453,6 +462,19 @@ class _LobbyScreenState extends State<LobbyScreen> with WidgetsBindingObserver {
       ),
     );
     if (ok == true) _session.leave();
+  }
+
+  /// The running match on the TV view, without leaving the room.
+  void _openWatch() {
+    if (_inMatch) return;
+    _inMatch = true;
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const WatchScreen.fromLobby()),
+    ).then((_) {
+      _inMatch = false;
+      if (mounted) _onSession();
+    });
   }
 
   @override
@@ -557,6 +579,8 @@ class _LobbyScreenState extends State<LobbyScreen> with WidgetsBindingObserver {
                                   m['playing'] == true,
                             )
                             ? t('Your match is running')
+                            : _session.watchOnly
+                            ? t('A match is running')
                             : t('A match is running — you join the next one'),
                         style: font(15, weight: 600),
                       ),
@@ -570,6 +594,12 @@ class _LobbyScreenState extends State<LobbyScreen> with WidgetsBindingObserver {
                           _onSession();
                         },
                         child: Text(t('Open')),
+                      )
+                    else
+                      FilledButton.icon(
+                        onPressed: _openWatch,
+                        icon: const Icon(Icons.tv_rounded, size: 18),
+                        label: Text(t('Watch')),
                       ),
                     if (host && !_session.isDaily) ...[
                       const SizedBox(width: 6),
@@ -587,8 +617,24 @@ class _LobbyScreenState extends State<LobbyScreen> with WidgetsBindingObserver {
               _SetupCard(
                 room: room,
                 host: host,
-                players: members.where((m) => m['online'] == true).length,
+                players: members
+                    .where((m) => m['online'] == true && m['watchOnly'] != true)
+                    .length,
               ),
+            const SizedBox(height: 14),
+            _Card(
+              child: SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                secondary: const Icon(Icons.tv_rounded),
+                title: Text(t('Watch only'), style: font(16, weight: 650)),
+                subtitle: Text(
+                  t('Sit out the matches and follow them like on a TV.'),
+                  style: font(13, color: Palette.muted),
+                ),
+                value: _session.watchOnly,
+                onChanged: _session.setWatchOnly,
+              ),
+            ),
             const SizedBox(height: 14),
             _Scoreboard(room: room, members: members),
             if (host && (room['history'] as List).isNotEmpty && !finished) ...[
@@ -782,6 +828,17 @@ class _Players extends StatelessWidget {
                         if (m['id'] == me) ...[
                           const SizedBox(width: 6),
                           PartyChip(t('YOU'), color: const Color(0xFF2475D6)),
+                        ],
+                        if (m['watchOnly'] == true) ...[
+                          const SizedBox(width: 6),
+                          Tooltip(
+                            message: t('Watching only'),
+                            child: Icon(
+                              Icons.tv_rounded,
+                              size: 18,
+                              color: Palette.muted,
+                            ),
+                          ),
                         ],
                         if (m['online'] != true) ...[
                           const SizedBox(width: 6),
