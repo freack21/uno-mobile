@@ -122,7 +122,8 @@ class Game {
       throw ArgumentError('Team play needs exactly 4 players');
     }
     if (players.length < 2) throw ArgumentError('Need at least 2 players');
-    dealer = players.length - 1;
+    // Whoever deals first is drawn, so the opening turn moves around.
+    dealer = this.rng.nextInt(players.length);
     startRound();
   }
 

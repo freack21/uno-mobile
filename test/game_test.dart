@@ -91,6 +91,18 @@ int runBotMatch(RuleSet rules, int players, int seed) {
 }
 
 void main() {
+  test('the first dealer, and so the opening turn, is drawn at random', () {
+    final firsts = {
+      for (var seed = 0; seed < 30; seed++)
+        Game(
+          rules: const RuleSet(),
+          players: [for (var i = 0; i < 4; i++) Player(i, 'P$i')],
+          rng: Random(seed),
+        ).dealer,
+    };
+    expect(firsts.length, greaterThan(1));
+  });
+
   group('decks', () {
     test('sizes', () {
       expect(buildDeck(DeckType.classic, Random(0)).length, 108);

@@ -12,7 +12,7 @@ import 'package:last_card_core/party_tables.dart';
 import 'package:last_card_core/rules.dart';
 
 import '../online/session.dart';
-import 'game_controller.dart' show TableBanner, botNames;
+import 'game_controller.dart' show TableBanner, seatBots;
 import 'game_screen.dart' show TableBannerView;
 import 'guide_screen.dart';
 import 'party_widgets.dart';
@@ -93,8 +93,8 @@ class _ExactScoreScreenState extends State<ExactScoreScreen> {
       game: ExactScoreGame(
         players: [
           ScorePlayer(me, t('You'), isHuman: true),
-          for (var i = 1; i < widget.players; i++)
-            ScorePlayer(i, botNames[i - 1]),
+          for (final (i, name) in seatBots(widget.players - 1, _rng).indexed)
+            ScorePlayer(i + 1, name),
         ],
         target: target,
         rng: _rng,

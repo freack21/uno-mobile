@@ -11,7 +11,7 @@ import 'package:last_card_core/party_tables.dart';
 import 'package:last_card_core/rules.dart';
 
 import '../online/session.dart';
-import 'game_controller.dart' show TableBanner, botNames;
+import 'game_controller.dart' show TableBanner, seatBots;
 import 'game_screen.dart' show TableBannerView;
 import 'guide_screen.dart';
 import 'party_widgets.dart';
@@ -89,8 +89,8 @@ class _HoldCardScreenState extends State<HoldCardScreen> {
       game: HoldCardGame(
         players: [
           HoldPlayer(me, t('You'), isHuman: true),
-          for (var i = 1; i < widget.players; i++)
-            HoldPlayer(i, botNames[i - 1]),
+          for (final (i, name) in seatBots(widget.players - 1, _rng).indexed)
+            HoldPlayer(i + 1, name),
         ],
         guess: widget.guess,
         rng: _rng,

@@ -17,6 +17,11 @@ import 'theme.dart';
 
 const botNames = ['Kira', 'Bimo', 'Sari', 'Dodo', 'Rara'];
 
+/// [count] bot names in a random order, so every new game seats the bots
+/// differently around the table.
+List<String> seatBots(int count, Random rng) =>
+    ([...botNames]..shuffle(rng)).take(count).toList();
+
 /// Steps of the round opening shown before anyone plays.
 enum IntroStep { shuffle, deal, flip, order }
 
@@ -149,9 +154,10 @@ class GameController extends ChangeNotifier {
 
   void _newGame() {
     _cancelAll();
+    final bots = seatBots(playerCount - 1, _rng);
     final players = [
       Player(human, t('You'), isHuman: true),
-      for (var i = 1; i < playerCount; i++) Player(i, botNames[i - 1]),
+      for (var i = 1; i < playerCount; i++) Player(i, bots[i - 1]),
     ];
     _bots = [
       for (var i = 0; i < playerCount; i++)
