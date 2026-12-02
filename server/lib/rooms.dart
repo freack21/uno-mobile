@@ -5,6 +5,7 @@ import 'package:last_card_core/cards.dart';
 import 'package:last_card_core/exact_score.dart';
 import 'package:last_card_core/game.dart';
 import 'package:last_card_core/hold_card.dart';
+import 'package:last_card_core/i18n.dart';
 import 'package:last_card_core/modes.dart';
 import 'package:last_card_core/party_tables.dart';
 import 'package:last_card_core/protocol.dart';
@@ -712,13 +713,36 @@ class Room {
   }
 
   /// A member left for good: hand their seat to a bot and drop them.
-  void remove(Member who) {
+  /// [who] leaves the running match: a bot plays their seat to the end and
+  /// they score nothing for it. Returns false when they were not playing.
+  bool forfeit(Member who) {
     final m = match;
     final seat = m?.seatOf(who.id);
-    if (m != null && seat != null && !m.table.isOver) {
-      m.table.humans.remove(seat);
-      m.table.resume();
+    if (m == null || seat == null || m.table.isOver) return false;
+    m.seats[seat] = null;
+    m.table.humans.remove(seat);
+    m.table.say(Msg('leftMatch', p: [seat]), sound: 'nope');
+    m.table.resume();
+    broadcastMatch();
+    broadcastRoom();
+    return true;
+  }
+
+  /// The host stops the running match for everyone; it is not scored.
+  bool abort() {
+    final m = match;
+    if (m == null || m.table.isOver) return false;
+    m.table.dispose();
+    match = null;
+    for (final x in members) {
+      x.connection?.send({'t': 'error', 'msg': 'The host stopped the match'});
     }
+    broadcastRoom();
+    return true;
+  }
+
+  void remove(Member who) {
+    forfeit(who);
     members.remove(who);
     if (hostId == who.id) {
       hostId = members.isEmpty ? null : members.first.id;
@@ -1123,6 +1147,16 @@ class Lobby {
           x.connection?.send(reaction);
         }
         r.toSpectators(reaction);
+      case 'forfeit':
+        if (!r.forfeit(m)) {
+          error('You are not playing this match');
+        }
+      case 'abort':
+        if (!host) return error('Only the host can stop the match');
+        if (r.dailyDate != null) {
+          return error('The daily challenge is one game');
+        }
+        r.abort();
       case 'end':
         if (!host) return error('Only the host can end the session');
         r.finished = true;

@@ -587,6 +587,89 @@ void main() {
     }
   });
 
+  /// A table slow enough to act on while a match runs.
+  Future<void> slowTable() async {
+    lobby.close();
+    await server.close(force: true);
+    lobby = Lobby(
+      config: const ServerConfig(pace: 0.05, idleMs: 400, introMs: 0),
+    );
+    server = await io.serve(
+      createHandler(lobby),
+      InternetAddress.loopbackIPv4,
+      0,
+    );
+    port = server.port;
+  }
+
+  test(
+    'a player can leave a match; a bot plays on and they score nothing',
+    () async {
+      await slowTable();
+      final (cs, _, _) = await room(1);
+      final guest = (await cs[1].next((m) => isType(m, 'room')))['you'];
+      cs[0].send({'t': 'setup', 'mode': 'classic', 'bots': 1});
+      cs[0].send({'t': 'start'});
+      await cs[1].next((m) => isType(m, 'match'));
+      final mark = cs[1].inbox.length;
+      cs[1].send({'t': 'forfeit'});
+      final after = await cs[1].next(
+        (m) =>
+            isType(m, 'room') &&
+            (m['members'] as List).any(
+              (x) => x['id'] == guest && x['playing'] == false,
+            ),
+        from: mark,
+      );
+      expect(after['playing'], isTrue, reason: 'the match goes on');
+      final done = await cs[0].next(
+        (m) => isType(m, 'room') && (m['history'] as List).isNotEmpty,
+      );
+      final points = {
+        for (final x in done['members'] as List) x['id']: x['points'],
+      };
+      expect(points[guest], 0);
+      cs[1].send({'t': 'forfeit'});
+      expect(
+        (await cs[1].next(
+          (m) => isType(m, 'error'),
+          from: cs[1].inbox.length,
+        ))['msg'],
+        'You are not playing this match',
+      );
+      for (final c in cs) {
+        await c.close();
+      }
+    },
+  );
+
+  test('the host can stop a match for everyone, unscored', () async {
+    await slowTable();
+    final (cs, _, _) = await room(1);
+    cs[0].send({'t': 'setup', 'mode': 'classic', 'bots': 1});
+    cs[0].send({'t': 'start'});
+    await cs[1].next((m) => isType(m, 'match'));
+    cs[1].send({'t': 'abort'});
+    expect(
+      (await cs[1].next((m) => isType(m, 'error')))['msg'],
+      'Only the host can stop the match',
+    );
+    final from = cs[1].inbox.length;
+    cs[0].send({'t': 'abort'});
+    final stopped = await cs[1].next(
+      (m) => isType(m, 'room') && m['playing'] == false && m['matchId'] == null,
+      from: from,
+    );
+    expect(stopped['history'], isEmpty);
+    expect(
+      cs[1].inbox.where((m) => m['msg'] == 'The host stopped the match'),
+      isNotEmpty,
+    );
+    for (final c in cs) {
+      await c.close();
+    }
+  });
+
   test('reactions reach everyone, from a fixed list, rate limited', () async {
     final (cs, _, _) = await room(1);
     final me = (await cs[0].next((m) => isType(m, 'room')))['you'];

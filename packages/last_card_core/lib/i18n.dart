@@ -234,6 +234,11 @@ String render(Msg m, Seating who) {
           : t('Team {a} wins the round!', {'a': name(0)});
     case 'round':
       return pick('You win the round!', '{a} wins the round!');
+    case 'leftMatch':
+      return pick(
+        'You left the match · a bot plays on',
+        '{a} left the match · a bot plays on',
+      );
     // ------------------------------------------------------- Exact Score
     case 'bust':
       return pick(
