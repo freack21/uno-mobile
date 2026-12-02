@@ -342,7 +342,7 @@ class _ExactScoreScreenState extends State<ExactScoreScreen> {
                           height: 92 * cardAspect,
                           child: Center(
                             child: drawn != null && table.stage != null
-                                ? _Spotlight(
+                                ? CardSpotlight(
                                     key: ValueKey(table.turnId),
                                     face: drawn.light,
                                     stage: table.stage!,
@@ -548,17 +548,24 @@ class _ExactScoreScreenState extends State<ExactScoreScreen> {
 
 /// The drawn card: slides out of the deck face down, wobbles with suspense,
 /// then turns over. A bust shakes it in red.
-class _Spotlight extends StatefulWidget {
-  const _Spotlight({super.key, required this.face, required this.stage});
+class CardSpotlight extends StatefulWidget {
+  const CardSpotlight({
+    super.key,
+    required this.face,
+    required this.stage,
+    this.width = 80,
+  });
 
   final CardFace face;
   final ExactStage stage;
+  final double width;
 
   @override
-  State<_Spotlight> createState() => _SpotlightState();
+  State<CardSpotlight> createState() => _CardSpotlightState();
 }
 
-class _SpotlightState extends State<_Spotlight> with TickerProviderStateMixin {
+class _CardSpotlightState extends State<CardSpotlight>
+    with TickerProviderStateMixin {
   late final AnimationController _enter = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 420),
@@ -577,7 +584,7 @@ class _SpotlightState extends State<_Spotlight> with TickerProviderStateMixin {
   );
 
   @override
-  void didUpdateWidget(_Spotlight old) {
+  void didUpdateWidget(CardSpotlight old) {
     super.didUpdateWidget(old);
     if (widget.stage != ExactStage.tease && !_flip.isCompleted) {
       _wobble.stop();
@@ -612,7 +619,9 @@ class _SpotlightState extends State<_Spotlight> with TickerProviderStateMixin {
         final bust = widget.stage == ExactStage.bust;
         return Transform.translate(
           // Out of the deck on the left, into the spotlight.
-          offset: Offset(-110 * (1 - enter) + shake, -10 * sin(enter * pi)),
+          offset:
+              Offset(-110 * (1 - enter) + shake, -10 * sin(enter * pi)) *
+              (widget.width / 80),
           child: Transform.rotate(
             angle: wobble + (1 - enter) * -0.4,
             child: Transform.scale(
@@ -621,7 +630,7 @@ class _SpotlightState extends State<_Spotlight> with TickerProviderStateMixin {
                 alignment: Alignment.center,
                 transform: Matrix4.diagonal3Values(squash, 1, 1),
                 child: PlayingCard(
-                  width: 80,
+                  width: widget.width,
                   face: faceUp ? widget.face : null,
                   glow: bust
                       ? Palette.brand

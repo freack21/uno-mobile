@@ -10,6 +10,10 @@ import 'package:last_card_core/table.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../ui/game_controller.dart' show TableBanner, eventBanner;
+
+import 'package:last_card_core/party_tables.dart' show ExactStage;
+
+import '../ui/exact_score_screen.dart' show CardSpotlight;
 import '../ui/game_screen.dart' show TableBannerView;
 import '../ui/home_screen.dart'
     show HomeScreen, LangButton, SoundButton, ThemeButton;
@@ -158,6 +162,9 @@ class _WatchScreenState extends State<WatchScreen> {
               );
               final table = _TableView(room: room, wide: wide);
               final side = _SidePanel(room: room, wide: wide);
+              // Outside the table, at a fixed height, so new lines never
+              // resize (and rescale) the table.
+              final log = _LogPanel(lines: _logLines(room), wide: wide);
               return Stack(
                 children: [
                   if (wide)
@@ -183,7 +190,14 @@ class _WatchScreenState extends State<WatchScreen> {
                               ),
                               SizedBox(
                                 width: 360,
-                                child: SingleChildScrollView(child: side),
+                                child: Column(
+                                  children: [
+                                    log,
+                                    Expanded(
+                                      child: SingleChildScrollView(child: side),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ],
                           ),
@@ -193,7 +207,7 @@ class _WatchScreenState extends State<WatchScreen> {
                   else
                     ListView(
                       padding: const EdgeInsets.only(bottom: 24),
-                      children: [header, table, side],
+                      children: [header, log, table, side],
                     ),
                   Positioned(
                     left: 16,
@@ -594,9 +608,6 @@ class _TableViewState extends State<_TableView> {
     };
   }
 
-  /// Lines in the "what just happened" log.
-  int get _lines => _wide ? 4 : 5;
-
   Seating _who(List<String> names) =>
       Seating(name: (s) => s < names.length ? names[s] : '', you: (_) => false);
 
@@ -656,45 +667,13 @@ class _TableViewState extends State<_TableView> {
       child: Text(
         text,
         key: ValueKey(text),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
         textAlign: TextAlign.center,
         style: font(_wide ? 28 : 19, weight: 700, color: color),
       ),
     ),
   );
-
-  Widget _log(List<String> lines) => Container(
-    margin: const EdgeInsets.only(top: 14),
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-    constraints: BoxConstraints(maxWidth: _wide ? 760 : 520),
-    decoration: BoxDecoration(
-      color: Palette.surface.withValues(alpha: 0.85),
-      borderRadius: BorderRadius.circular(18),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (final (i, line) in lines.reversed.indexed)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 2),
-            child: Text(
-              line,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: font(
-                _wide ? 18 : 14,
-                weight: i == 0 ? 650 : 500,
-                color: i == 0
-                    ? Palette.text
-                    : Palette.muted.withValues(alpha: 1 - i * 0.15),
-              ),
-            ),
-          ),
-      ],
-    ),
-  );
-
-  List<String> _tail(List<String> lines) =>
-      lines.skip(max(0, lines.length - _lines)).toList();
 
   // --------------------------------------------------------- shedding
 
@@ -734,10 +713,6 @@ class _TableViewState extends State<_TableView> {
     final accent = g.activeColor == CardColor.wild
         ? Palette.brand
         : Palette.of(g.activeColor);
-    final lines = [
-      for (final e in g.events.skip(max(0, g.events.length - _lines)))
-        render(e.msg, who),
-    ];
     final middle = Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
@@ -767,7 +742,7 @@ class _TableViewState extends State<_TableView> {
             child: top == null || opening
                 ? SizedBox(key: const ValueKey('none'), width: cardW)
                 : KeyedSubtree(
-                    key: ValueKey('${g.discard.length}-$top'),
+                    key: ValueKey('${g.discard.last.id}-${g.side}'),
                     child: PlayingCard(
                       face: top,
                       width: cardW,
@@ -833,7 +808,6 @@ class _TableViewState extends State<_TableView> {
             : t("{a}'s turn…", {'a': names[g.current]}),
         color: g.isRoundOver ? _gold : null,
       ),
-      if (lines.isNotEmpty) Center(child: _log(lines)),
     ];
   }
 
@@ -868,7 +842,8 @@ class _TableViewState extends State<_TableView> {
 
   // ------------------------------------------------------- party games
 
-  List<String> _notes(Map<String, dynamic> match, List<String> names) {
+  /// Plays sounds and posts a banner for notes new since the last update.
+  void _notes(Map<String, dynamic> match, List<String> names) {
     final notes = [
       for (final n in match['notes'] as List)
         TableNote.fromJson(n as Map<String, dynamic>),
@@ -887,14 +862,6 @@ class _TableViewState extends State<_TableView> {
       }
     }
     if (notes.isNotEmpty) _heard = notes.last.id;
-    return [
-      for (final n in notes)
-        if (!n.title.isEmpty)
-          [
-            render(n.title, who),
-            if (!n.subtitle.isEmpty) render(n.subtitle, who),
-          ].join(' · '),
-    ];
   }
 
   List<Widget> _exact(
@@ -903,11 +870,13 @@ class _TableViewState extends State<_TableView> {
     List<int> colors,
   ) {
     final names = [for (final p in g.players) p.name];
-    final lines = _notes(match, names);
+    _notes(match, names);
     final drawn = g.drawnFace;
-    final last = match['last'] as List?;
-    final face = drawn ?? (last == null ? null : cardFromJson(last).light);
-    final cardW = _wide ? 124.0 : 84.0;
+    final stageIndex = match['stage'] as int?;
+    final stage = stageIndex == null ? null : ExactStage.values[stageIndex];
+    final lastJson = match['last'] as List?;
+    final last = lastJson == null ? null : cardFromJson(lastJson).light;
+    final cardW = _wide ? 112.0 : 76.0;
     final over = g.phase == ScorePhase.over;
     final middle = Row(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -925,20 +894,28 @@ class _TableViewState extends State<_TableView> {
             ),
           ],
         ),
-        SizedBox(width: _wide ? 48 : 24),
+        SizedBox(width: _wide ? 40 : 18),
+        _Pile(width: cardW * 0.85),
+        SizedBox(width: _wide ? 40 : 18),
+        // The drawn card leaves the deck face down and turns over exactly
+        // as on the players' phones; between turns the last one stays faded.
         SizedBox(
-          width: cardW,
-          height: cardW * 1.5,
-          child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 380),
-            transitionBuilder: (child, anim) =>
-                ScaleTransition(scale: anim, child: child),
-            child: face == null
-                ? _Pile(key: const ValueKey('pile'), width: cardW)
-                : KeyedSubtree(
-                    key: ValueKey('$face-${lines.length}'),
-                    child: PlayingCard(face: face, width: cardW),
-                  ),
+          width: cardW * 1.15,
+          height: cardW * 1.5 * 1.15,
+          child: Center(
+            child: drawn != null && stage != null
+                ? CardSpotlight(
+                    key: ValueKey(match['turnId']),
+                    face: drawn,
+                    stage: stage,
+                    width: cardW,
+                  )
+                : last != null
+                ? Opacity(
+                    opacity: 0.4,
+                    child: PlayingCard(face: last, width: cardW),
+                  )
+                : null,
           ),
         ),
       ],
@@ -960,7 +937,6 @@ class _TableViewState extends State<_TableView> {
             : t("{a}'s turn…", {'a': names[g.current]}),
         color: over ? _gold : null,
       ),
-      if (lines.isNotEmpty) Center(child: _log(_tail(lines))),
     ];
   }
 
@@ -970,7 +946,7 @@ class _TableViewState extends State<_TableView> {
     List<int> colors,
   ) {
     final names = [for (final p in g.players) p.name];
-    final lines = _notes(match, names);
+    _notes(match, names);
     final last = g.last;
     final cardW = _wide ? 112.0 : 78.0;
     final race = g.phase == HoldPhase.race;
@@ -993,15 +969,22 @@ class _TableViewState extends State<_TableView> {
           Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              AnimatedSwitcher(
-                duration: const Duration(milliseconds: 350),
-                transitionBuilder: (child, anim) =>
-                    ScaleTransition(scale: anim, child: child),
-                child: KeyedSubtree(
-                  key: ValueKey(
-                    '${last.seat}-${last.card.light}-${g.box.length}',
-                  ),
-                  child: PlayingCard(face: last.card.light, width: cardW),
+              TweenAnimationBuilder<double>(
+                key: ValueKey(match['playId']),
+                tween: Tween(begin: 0, end: 1),
+                duration: const Duration(milliseconds: 460),
+                curve: Curves.easeOutBack,
+                builder: (context, v, child) => Transform(
+                  alignment: Alignment.center,
+                  transform: Matrix4.identity()
+                    ..setEntry(3, 2, 0.0015)
+                    ..rotateY((1 - v.clamp(0.0, 1.0)) * pi / 2),
+                  child: child,
+                ),
+                child: PlayingCard(
+                  face: last.card.light,
+                  width: cardW,
+                  glow: race ? _gold : null,
                 ),
               ),
               const SizedBox(height: 6),
@@ -1040,8 +1023,122 @@ class _TableViewState extends State<_TableView> {
               }),
         color: race ? _gold : null,
       ),
-      if (lines.isNotEmpty) Center(child: _log(_tail(lines))),
     ];
+  }
+}
+
+/// What just happened in the running match, oldest first, in the viewer's
+/// language; empty between matches.
+List<String> _logLines(Map<String, dynamic> room) {
+  final match = _session.match;
+  if (match == null ||
+      match['id'] != room['matchId'] ||
+      room['playing'] != true) {
+    return const [];
+  }
+  final view = match['view'] as Map<String, dynamic>;
+  final nobody = List.filled((match['colors'] as List).length, false);
+  final List<String> names;
+  if (match['kind'] == 'shed') {
+    final g = gameFromView(view, humans: nobody);
+    names = [for (final p in g.players) p.name];
+    final who = Seating(name: (s) => names[s], you: (_) => false);
+    return [for (final e in g.events) render(e.msg, who)];
+  }
+  names = match['kind'] == 'exact'
+      ? [for (final p in exactFromView(view, humans: nobody).players) p.name]
+      : [for (final p in holdFromView(view, humans: nobody).players) p.name];
+  final who = Seating(
+    name: (s) => s < names.length ? names[s] : '',
+    you: (_) => false,
+  );
+  return [
+    for (final raw in match['notes'] as List)
+      if (TableNote.fromJson(raw as Map<String, dynamic>) case final n
+          when !n.title.isEmpty)
+        [
+          render(n.title, who),
+          if (!n.subtitle.isEmpty) render(n.subtitle, who),
+        ].join(' · '),
+  ];
+}
+
+/// The play-by-play: a card of fixed height, newest line on top.
+class _LogPanel extends StatelessWidget {
+  const _LogPanel({required this.lines, required this.wide});
+
+  final List<String> lines;
+  final bool wide;
+
+  static const _shown = 4;
+
+  @override
+  Widget build(BuildContext context) {
+    final lineH = wide ? 24.0 : 20.0;
+    final recent = lines.reversed.take(_shown).toList();
+    return Container(
+      height: 46 + lineH * _shown,
+      margin: EdgeInsets.fromLTRB(wide ? 4 : 12, 8, wide ? 16 : 12, 0),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+      decoration: BoxDecoration(
+        color: Palette.surface.withValues(alpha: 0.92),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.bolt_rounded, size: 18, color: Palette.muted),
+              const SizedBox(width: 4),
+              Text(
+                t('Play by play'),
+                style: font(14, weight: 650, color: Palette.muted),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          for (final (i, line) in recent.indexed)
+            SizedBox(
+              height: lineH,
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 250),
+                transitionBuilder: (child, anim) => FadeTransition(
+                  opacity: anim,
+                  child: SlideTransition(
+                    position: Tween(
+                      begin: const Offset(0, -0.4),
+                      end: Offset.zero,
+                    ).animate(anim),
+                    child: child,
+                  ),
+                ),
+                child: Align(
+                  key: ValueKey('${lines.length - i}:$line'),
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    line,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: font(
+                      wide ? 17 : 14,
+                      weight: i == 0 ? 650 : 500,
+                      color: i == 0
+                          ? Palette.text
+                          : Palette.muted.withValues(alpha: 1 - i * 0.18),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          if (recent.isEmpty)
+            Text(
+              t('Waiting for the first move…'),
+              style: font(wide ? 17 : 14, color: Palette.muted),
+            ),
+        ],
+      ),
+    );
   }
 }
 
@@ -1051,7 +1148,7 @@ String _joinAddress() =>
 
 /// A face-down stack.
 class _Pile extends StatelessWidget {
-  const _Pile({super.key, required this.width});
+  const _Pile({required this.width});
 
   final double width;
 
@@ -1182,31 +1279,39 @@ class _SeatTile extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: font(big ? 18 : 14, weight: 650),
               ),
-              if (cards != null) ...[
-                const SizedBox(height: 4),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _Fan(count: cards, big: big),
-                    const SizedBox(width: 6),
-                    AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 250),
-                      transitionBuilder: (child, anim) =>
-                          ScaleTransition(scale: anim, child: child),
-                      child: Text(
-                        '$cards',
-                        key: ValueKey(cards),
-                        style: font(big ? 24 : 17, weight: 700),
-                      ),
-                    ),
-                  ],
+              // One fixed-height line, whatever it shows, so the table
+              // never changes size.
+              SizedBox(
+                height: big ? 36 : 28,
+                child: Center(
+                  child: cards != null
+                      ? Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _Fan(count: cards, big: big),
+                            const SizedBox(width: 6),
+                            AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 250),
+                              transitionBuilder: (child, anim) =>
+                                  ScaleTransition(scale: anim, child: child),
+                              child: Text(
+                                '$cards',
+                                key: ValueKey(cards),
+                                style: font(big ? 24 : 17, weight: 700),
+                              ),
+                            ),
+                          ],
+                        )
+                      : Text(
+                          seat.detail,
+                          style: font(
+                            big ? 20 : 15,
+                            weight: 700,
+                            color: Palette.muted,
+                          ),
+                        ),
                 ),
-              ],
-              if (seat.detail.isNotEmpty)
-                Text(
-                  seat.detail,
-                  style: font(big ? 20 : 15, weight: 700, color: Palette.muted),
-                ),
+              ),
               SizedBox(
                 height: big ? 24 : 20,
                 child: Center(

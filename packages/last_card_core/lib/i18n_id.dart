@@ -444,6 +444,7 @@ const indonesian = <String, String>{
       'Main satu permainan singkat dengan panduan: tips menunjukkan apa yang harus dilakukan di setiap langkah.',
   'Play again': 'Main lagi',
   'Play an identical card out of turn': 'Mainkan kartu kembar di luar giliran',
+  'Play by play': 'Jalannya permainan',
   'Play changes direction': 'Arah main berubah',
   'Play continues from you, as if it had been your turn.':
       'Permainan berlanjut dari kamu, seolah itu giliranmu.',
@@ -692,6 +693,7 @@ const indonesian = <String, String>{
   'Wait for the deal to finish': 'Tunggu pembagian kartu selesai',
   'Wait for the match to end': 'Tunggu pertandingan selesai',
   'Wait for your turn': 'Tunggu giliranmu',
+  'Waiting for the first move…': 'Menunggu langkah pertama…',
   'Waiting for the host to start…': 'Menunggu host memulai…',
   'Waiting for the next match…': 'Menunggu pertandingan berikutnya…',
   'Watch a room': 'Tonton room',
