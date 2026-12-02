@@ -13,7 +13,7 @@ import 'package:last_card_core/rules.dart';
 import '../online/session.dart';
 import 'game_controller.dart';
 import 'guide_screen.dart';
-import 'party_widgets.dart' show seatColor;
+import 'party_widgets.dart' show confirmOnlineQuit, quitButtons, seatColor;
 import 'playing_card.dart';
 import 'sfx.dart';
 import 'theme.dart';
@@ -467,12 +467,7 @@ class _GameScreenState extends State<GameScreen> {
                   label: Text(t('Restart match')),
                 ),
               ],
-              const SizedBox(height: 10),
-              OutlinedButton.icon(
-                onPressed: () => Navigator.pop(context, 'quit'),
-                icon: const Icon(Icons.logout_rounded),
-                label: Text(c.online ? t('Back to lobby') : t('Quit to menu')),
-              ),
+              ...quitButtons(context, online: c.online),
             ],
           ),
         ),
@@ -486,6 +481,10 @@ class _GameScreenState extends State<GameScreen> {
         c.restart();
       case 'quit':
         Navigator.pop(context);
+      case 'leave' || 'stop':
+        if (await confirmOnlineQuit(context, action!) && mounted) {
+          Navigator.pop(context);
+        }
       default:
         c.resume();
     }

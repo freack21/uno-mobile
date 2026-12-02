@@ -158,6 +158,10 @@ class _HoldCardScreenState extends State<HoldCardScreen> {
         setState(_newGame);
       case 'quit':
         Navigator.pop(context);
+      case 'leave' || 'stop':
+        if (await confirmOnlineQuit(context, action!) && mounted) {
+          Navigator.pop(context);
+        }
       default:
         if (!online) table.unpause();
     }

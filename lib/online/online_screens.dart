@@ -9,6 +9,7 @@ import 'package:last_card_core/i18n.dart';
 import 'package:last_card_core/modes.dart';
 import 'package:last_card_core/protocol.dart';
 import 'package:last_card_core/rules.dart';
+import 'package:last_card_core/table.dart' show TableNote;
 
 import '../ui/exact_score_screen.dart';
 import '../ui/game_controller.dart';
@@ -570,6 +571,15 @@ class _LobbyScreenState extends State<LobbyScreen> with WidgetsBindingObserver {
                         },
                         child: Text(t('Open')),
                       ),
+                    if (host && !_session.isDaily) ...[
+                      const SizedBox(width: 6),
+                      IconButton(
+                        tooltip: t('Stop match for everyone'),
+                        color: Palette.warn,
+                        onPressed: () => confirmOnlineQuit(context, 'stop'),
+                        icon: const Icon(Icons.stop_circle_outlined),
+                      ),
+                    ],
                   ],
                 ),
               )
@@ -650,7 +660,7 @@ class _InviteCard extends StatelessWidget {
   /// How to put the game on a TV: open the watch link in its browser.
   Future<void> _showTv(BuildContext context) => showDialog<void>(
     context: context,
-    builder: (context) => AlertDialog(
+    builder: (dialog) => AlertDialog(
       title: Text(t('Show on a TV'), style: font(20, weight: 650)),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -668,19 +678,42 @@ class _InviteCard extends StatelessWidget {
       ),
       actions: [
         TextButton(
+          onPressed: () => Navigator.pop(dialog),
+          child: Text(t('Close')),
+        ),
+        TextButton.icon(
           onPressed: () async {
             await Clipboard.setData(ClipboardData(text: _session.watchLink));
-            if (context.mounted) Navigator.pop(context);
+            if (!dialog.mounted || !context.mounted) return;
+            Navigator.pop(dialog);
+            _copied(context);
           },
-          child: Text(t('Copy link')),
+          icon: const Icon(Icons.copy_rounded, size: 18),
+          label: Text(t('Copy link')),
         ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(t('Done')),
+        FilledButton.icon(
+          onPressed: () async {
+            final link = _session.watchLink;
+            final shared = await shareLink(
+              title: t('Last Card'),
+              text: t('Watch our Last Card game live:'),
+              url: link,
+            );
+            if (!shared) await Clipboard.setData(ClipboardData(text: link));
+            if (!dialog.mounted || !context.mounted) return;
+            Navigator.pop(dialog);
+            if (!shared) _copied(context);
+          },
+          icon: const Icon(Icons.share_rounded, size: 18),
+          label: Text(t('Share')),
         ),
       ],
     ),
   );
+
+  void _copied(BuildContext context) => ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(t('Watch link copied'))));
 }
 
 class _Players extends StatelessWidget {
@@ -1342,6 +1375,9 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
   late final GameMode _mode;
   int _seenError = _session.errorId;
 
+  /// Last table note already shown (the first update only sets it).
+  int _heardNote = -1;
+
   /// Set once this screen asked to close; later updates must not pop again
   /// (that would close the lobby under it).
   bool _closing = false;
@@ -1360,6 +1396,8 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
           match: m,
           send: _session.act,
         );
+        final notes = (m['notes'] as List?) ?? const [];
+        if (notes.isNotEmpty) _heardNote = (notes.last as Map)['id'] as int;
       case 'exact':
         _exact = OnlineExactTable(m, _session);
       case 'hold':
@@ -1391,6 +1429,7 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
     }
     final m = _session.match;
     if (m != null && m['id'] == _matchId && m['t'] == 'match') {
+      if (_shed != null) _announceLeavers(m);
       _shed?.applyRemote(m);
       _exact?.apply(m);
       _hold?.apply(m);
@@ -1403,6 +1442,29 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
       return;
     }
     setState(() {});
+  }
+
+  /// The shedding table has no note banner: say who left as a snackbar
+  /// (party tables show their notes themselves).
+  void _announceLeavers(Map<String, dynamic> m) {
+    final notes = (m['notes'] as List?) ?? const [];
+    final names = [for (final p in _shed!.game.players) p.name];
+    for (final raw in notes) {
+      final note = TableNote.fromJson(raw as Map<String, dynamic>);
+      if (note.id <= _heardNote) continue;
+      _heardNote = note.id;
+      if (note.title.key != 'leftMatch') continue;
+      final text = render(
+        note.title,
+        Seating(
+          name: (s) => s < names.length ? names[s] : '',
+          you: (s) => s == 0,
+        ),
+      );
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(text)));
+    }
   }
 
   @override

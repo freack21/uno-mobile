@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:last_card_core/i18n.dart';
 import 'package:last_card_core/modes.dart';
 
+import '../online/session.dart';
 import 'guide_screen.dart';
 import 'sfx.dart';
 import 'theme.dart';
@@ -252,7 +253,8 @@ class PartyScaffold extends StatelessWidget {
   }
 }
 
-/// Pause menu; returns 'guide', 'restart', 'quit' or null (resume).
+/// Pause menu; returns 'guide', 'restart', 'quit', 'leave', 'stop' or null
+/// (resume).
 Future<String?> showPartyMenu(
   BuildContext context,
   GameMode mode, {
@@ -300,17 +302,96 @@ Future<String?> showPartyMenu(
                 label: Text(t('Restart')),
               ),
             ],
-            const SizedBox(height: 10),
-            OutlinedButton.icon(
-              onPressed: () => Navigator.pop(context, 'quit'),
-              icon: const Icon(Icons.logout_rounded),
-              label: Text(online ? t('Back to lobby') : t('Quit to menu')),
-            ),
+            ...quitButtons(context, online: online),
           ],
         ),
       ),
     ),
   );
+}
+
+/// The way out of a pause menu. Online, while the match runs, a player
+/// leaves it (a bot takes over) and the host can stop it for everyone;
+/// once it is over they go back to the lobby. The menu pops 'quit',
+/// 'leave' or 'stop'.
+List<Widget> quitButtons(BuildContext context, {required bool online}) {
+  final session = OnlineSession.instance;
+  final running = online && session.inMatch;
+  Widget button(String action, IconData icon, String label, {Color? color}) =>
+      Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: OutlinedButton.icon(
+          style: color == null
+              ? null
+              : OutlinedButton.styleFrom(
+                  foregroundColor: color,
+                  side: BorderSide(color: color.withValues(alpha: 0.6)),
+                ),
+          onPressed: () => Navigator.pop(context, action),
+          icon: Icon(icon),
+          label: Text(label),
+        ),
+      );
+  if (!running) {
+    return [
+      button(
+        'quit',
+        Icons.logout_rounded,
+        online ? t('Back to lobby') : t('Quit to menu'),
+      ),
+    ];
+  }
+  return [
+    button('leave', Icons.logout_rounded, t('Leave match')),
+    if (session.isHost && !session.isDaily)
+      button(
+        'stop',
+        Icons.stop_circle_outlined,
+        t('Stop match for everyone'),
+        color: Palette.warn,
+      ),
+  ];
+}
+
+/// Asks before leaving ('leave') or stopping ('stop') an online match, then
+/// tells the server. True when the player left and the match screen should
+/// close; stopping closes it for everyone when the server confirms.
+Future<bool> confirmOnlineQuit(BuildContext context, String action) async {
+  final stop = action == 'stop';
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(
+        stop ? t('Stop the match?') : t('Leave the match?'),
+        style: font(20, weight: 650),
+      ),
+      content: Text(
+        stop
+            ? t('The match ends for everyone and nobody scores for it.')
+            : t('A bot takes your seat and you score nothing for this match.'),
+        style: font(15, height: 1.4),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: Text(t('Cancel')),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: Palette.warn),
+          onPressed: () => Navigator.pop(context, true),
+          child: Text(stop ? t('Stop match') : t('Leave')),
+        ),
+      ],
+    ),
+  );
+  if (ok != true) return false;
+  final session = OnlineSession.instance;
+  if (stop) {
+    session.stopMatch();
+    return false;
+  }
+  session.forfeit();
+  return true;
 }
 
 class ResultRow {

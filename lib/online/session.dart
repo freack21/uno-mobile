@@ -74,6 +74,16 @@ class OnlineSession extends ChangeNotifier {
   String? get myId => room?['you'] as String?;
   bool get isHost => room != null && room!['host'] == room!['you'];
 
+  /// Whether this player has a seat in the match that is running now.
+  bool get inMatch =>
+      room?['playing'] == true &&
+      (room!['members'] as List).any(
+        (m) => m['id'] == myId && m['playing'] == true,
+      );
+
+  /// Whether this room is a daily challenge (one game, no host controls).
+  bool get isDaily => room?['daily'] == true;
+
   /// The saved room to come back to, as (room, password), if any.
   (String, String)? get saved {
     final raw = readStored(_storeKey);
@@ -141,6 +151,12 @@ class OnlineSession extends ChangeNotifier {
   void start() => _send({'t': 'start'});
   void endSession() => _send({'t': 'end'});
   void act(Map<String, Object?> action) => _send({'t': 'act', ...action});
+
+  /// Gives up this player's seat: a bot plays it to the end, unscored.
+  void forfeit() => _send({'t': 'forfeit'});
+
+  /// Host only: ends the running match for everyone, unscored.
+  void stopMatch() => _send({'t': 'abort'});
 
   /// Reactions on screen right now, newest last.
   final reactions = ValueNotifier<List<Reaction>>(const []);

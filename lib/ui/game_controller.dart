@@ -481,7 +481,7 @@ class GameController extends ChangeNotifier {
     for (final e in game.events) {
       if (e.id <= _seenEvent) continue;
       _count(e);
-      next = _bannerFor(e) ?? next;
+      next = eventBanner(game, e, me: human) ?? next;
       final sound = _soundFor(e);
       if (sound != null) sounds.add(sound);
     }
@@ -543,81 +543,79 @@ class GameController extends ChangeNotifier {
     };
   }
 
-  TableBanner? _bannerFor(GameEvent e) {
-    final you = e.seat == human;
-    final who = e.seat == null
-        ? ''
-        : you
-        ? t('You')
-        : game.players[e.seat!].name;
-    // The event as a sentence, in the reader's language and from their seat.
-    final text = render(e.msg, game.seating);
-    return switch (e.type) {
-      EventType.play when e.card != null && game.face(e.card!).isWild =>
-        TableBanner(
-          e.id,
-          colorLabel(game.activeColor).toUpperCase(),
-          subtitle: you
-              ? t('You picked a color')
-              : t('{a} picked a color', {'a': who}),
-          color: Palette.of(game.activeColor),
-        ),
-      EventType.jumpIn => TableBanner(e.id, t('JUMP IN!'), subtitle: who),
-      EventType.penalty => TableBanner(
-        e.id,
-        e.count == null ? t('DRAW') : '+${e.count}',
-        subtitle: you ? t('You draw') : t('{a} draws', {'a': who}),
-        color: you ? Palette.brand : null,
-      ),
-      EventType.skip => TableBanner(e.id, t('SKIP'), subtitle: text),
-      EventType.reverse => TableBanner(e.id, t('REVERSE')),
-      EventType.swap => TableBanner(e.id, t('SWAP!'), subtitle: text),
-      EventType.rotate => TableBanner(e.id, t('PASS IT ON'), subtitle: text),
-      EventType.flip => TableBanner(
-        e.id,
-        t('FLIP!'),
-        subtitle: text,
-        color: game.side == Side.dark ? Palette.of(CardColor.purple) : null,
-      ),
-      EventType.discardAll => TableBanner(
-        e.id,
-        t('DISCARD ALL'),
-        subtitle: text,
-      ),
-      EventType.lastCall => TableBanner(
-        e.id,
-        t('LAST CARD!'),
-        subtitle: who,
-        color: Palette.brand,
-      ),
-      EventType.falseCall => TableBanner(
-        e.id,
-        t('WRONG CALL'),
-        subtitle: text,
-        color: you ? Palette.brand : null,
-      ),
-      EventType.caught => TableBanner(
-        e.id,
-        t('CAUGHT!'),
-        subtitle: text,
-        color: Palette.brand,
-      ),
-      EventType.challenge => TableBanner(e.id, t('CHALLENGE'), subtitle: text),
-      EventType.knockout => TableBanner(
-        e.id,
-        t('OUT!'),
-        subtitle: text,
-        color: Palette.brand,
-      ),
-      EventType.timeout => TableBanner(e.id, t('TIME!'), subtitle: text),
-      _ => null,
-    };
-  }
-
   @override
   void dispose() {
     _disposed = true;
     _cancelAll();
     super.dispose();
   }
+}
+
+/// The banner [e] deserves, as [me] sees it (null: a spectator, who is
+/// nobody at the table), or null for quiet events.
+TableBanner? eventBanner(Game game, GameEvent e, {int? me, Seating? seating}) {
+  final you = me != null && e.seat == me;
+  final who = e.seat == null
+      ? ''
+      : you
+      ? t('You')
+      : game.players[e.seat!].name;
+  // The event as a sentence, in the reader's language and from their seat.
+  final text = render(e.msg, seating ?? game.seating);
+  return switch (e.type) {
+    EventType.play when e.card != null && game.face(e.card!).isWild =>
+      TableBanner(
+        e.id,
+        colorLabel(game.activeColor).toUpperCase(),
+        subtitle: you
+            ? t('You picked a color')
+            : t('{a} picked a color', {'a': who}),
+        color: Palette.of(game.activeColor),
+      ),
+    EventType.jumpIn => TableBanner(e.id, t('JUMP IN!'), subtitle: who),
+    EventType.penalty => TableBanner(
+      e.id,
+      e.count == null ? t('DRAW') : '+${e.count}',
+      subtitle: you ? t('You draw') : t('{a} draws', {'a': who}),
+      color: you ? Palette.brand : null,
+    ),
+    EventType.skip => TableBanner(e.id, t('SKIP'), subtitle: text),
+    EventType.reverse => TableBanner(e.id, t('REVERSE')),
+    EventType.swap => TableBanner(e.id, t('SWAP!'), subtitle: text),
+    EventType.rotate => TableBanner(e.id, t('PASS IT ON'), subtitle: text),
+    EventType.flip => TableBanner(
+      e.id,
+      t('FLIP!'),
+      subtitle: text,
+      color: game.side == Side.dark ? Palette.of(CardColor.purple) : null,
+    ),
+    EventType.discardAll => TableBanner(e.id, t('DISCARD ALL'), subtitle: text),
+    EventType.lastCall => TableBanner(
+      e.id,
+      t('LAST CARD!'),
+      subtitle: who,
+      color: Palette.brand,
+    ),
+    EventType.falseCall => TableBanner(
+      e.id,
+      t('WRONG CALL'),
+      subtitle: text,
+      color: you ? Palette.brand : null,
+    ),
+    EventType.caught => TableBanner(
+      e.id,
+      t('CAUGHT!'),
+      subtitle: text,
+      color: Palette.brand,
+    ),
+    EventType.challenge => TableBanner(e.id, t('CHALLENGE'), subtitle: text),
+    EventType.knockout => TableBanner(
+      e.id,
+      t('OUT!'),
+      subtitle: text,
+      color: Palette.brand,
+    ),
+    EventType.timeout => TableBanner(e.id, t('TIME!'), subtitle: text),
+    _ => null,
+  };
 }
